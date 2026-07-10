@@ -1,0 +1,158 @@
+<div class="shell" [class.shell--collapsed]="isCollapsed()" [class.shell--mobile-open]="isMobileOpen()">
+  <!--
+    The collapsed rail takes the dark navy skin, exactly as the mockup shows: the Dashboard
+    has a white expanded sidebar while Employees/Products show a dark collapsed rail. That is
+    a modifier, not a consequence of the page theme - see docs/UI-DESIGN.md.
+  -->
+  <aside class="sidebar" [class.sidebar--dark]="isCollapsed()">
+    <div class="sidebar__brand">
+      <a class="sidebar__logo" routerLink="/dashboard" aria-label="SmartERP home">
+        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="var(--erp-primary)" />
+          <path
+            d="M21 11.5c0-1.6-1.8-2.8-4.6-2.8-2.9 0-4.9 1.3-4.9 3.3 0 4.4 9.8 2.4 9.8 6.9 0 2.2-2.2 3.7-5.4 3.7-3.1 0-5.4-1.4-5.4-3.2"
+            stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none" />
+        </svg>
+        @if (!isCollapsed()) {
+          <span class="sidebar__brand-name">SmartERP</span>
+        }
+      </a>
+    </div>
+
+    <nav class="sidebar__nav" aria-label="Main navigation">
+      @for (section of sections(); track section.title) {
+        <div class="sidebar__section">
+          @if (!isCollapsed()) {
+            <h2 class="sidebar__section-title">{{ section.title }}</h2>
+          } @else {
+            <hr class="sidebar__section-rule" />
+          }
+
+          <ul class="sidebar__list">
+            @for (item of section.items; track trackByRoute($index, item)) {
+              <li>
+                @if (item.disabled) {
+                  <!--
+                    Rendered, greyed, not navigable. The service behind it is a project
+                    skeleton. Hiding it would be less honest; linking it would 404.
+                  -->
+                  <span
+                    class="sidebar__link sidebar__link--disabled"
+                    [matTooltip]="isCollapsed() ? item.label + ' — not built yet' : 'Not built yet'"
+                    matTooltipPosition="right"
+                    aria-disabled="true">
+                    <mat-icon class="sidebar__icon" aria-hidden="true">{{ item.icon }}</mat-icon>
+                    @if (!isCollapsed()) {
+                      <span class="sidebar__label">{{ item.label }}</span>
+                      <mat-icon class="sidebar__chev" aria-hidden="true">schedule</mat-icon>
+                    }
+                  </span>
+                } @else {
+                  <a
+                    class="sidebar__link"
+                    [routerLink]="item.route"
+                    routerLinkActive="sidebar__link--active"
+                    [matTooltip]="isCollapsed() ? item.label : ''"
+                    matTooltipPosition="right"
+                    (click)="closeMobileNav()">
+                    <mat-icon class="sidebar__icon" aria-hidden="true">{{ item.icon }}</mat-icon>
+                    @if (!isCollapsed()) {
+                      <span class="sidebar__label">{{ item.label }}</span>
+                    }
+                    @if (item.badge) {
+                      <span class="sidebar__badge">{{ item.badge }}</span>
+                    }
+                  </a>
+                }
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    </nav>
+
+    <!-- Profile card pinned to the sidebar footer, as in the mockup. -->
+    <div class="sidebar__footer">
+      <button class="sidebar__profile" [matMenuTriggerFor]="profileMenu" type="button">
+        <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+        @if (!isCollapsed()) {
+          <span class="sidebar__profile-text">
+            <strong>{{ user()?.fullName }}</strong>
+            <small>{{ primaryRole() }}</small>
+          </span>
+          <mat-icon class="sidebar__chev" aria-hidden="true">chevron_right</mat-icon>
+        }
+      </button>
+    </div>
+  </aside>
+
+  <!-- Backdrop for the mobile drawer. Click anywhere to dismiss. -->
+  <div class="shell__backdrop" (click)="closeMobileNav()" aria-hidden="true"></div>
+
+  <div class="shell__main">
+    <header class="navbar">
+      <button
+        mat-icon-button
+        class="navbar__toggle navbar__toggle--desktop"
+        (click)="toggleSidebar()"
+        [attr.aria-label]="isCollapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
+        [attr.aria-expanded]="!isCollapsed()">
+        <mat-icon>menu</mat-icon>
+      </button>
+
+      <button
+        mat-icon-button
+        class="navbar__toggle navbar__toggle--mobile"
+        (click)="toggleMobileNav()"
+        aria-label="Open navigation">
+        <mat-icon>menu</mat-icon>
+      </button>
+
+      <div class="navbar__search">
+        <mat-icon aria-hidden="true">search</mat-icon>
+        <input type="search" placeholder="Search here..." aria-label="Search" />
+      </div>
+
+      <div class="navbar__actions">
+        <button
+          mat-icon-button
+          (click)="toggleTheme()"
+          [matTooltip]="resolvedTheme() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
+          [attr.aria-label]="resolvedTheme() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'">
+          <mat-icon>{{ resolvedTheme() === 'dark' ? 'light_mode' : 'dark_mode' }}</mat-icon>
+        </button>
+
+        <button mat-icon-button [matMenuTriggerFor]="profileMenu" class="navbar__avatar" aria-label="Account menu">
+          <span class="avatar avatar--sm" aria-hidden="true">{{ initials() }}</span>
+        </button>
+
+        <span class="navbar__user">{{ user()?.fullName }}</span>
+      </div>
+    </header>
+
+    <main class="shell__content" id="main-content">
+      <router-outlet />
+    </main>
+  </div>
+</div>
+
+<mat-menu #profileMenu="matMenu" xPosition="after">
+  <div class="profile-menu__header">
+    <strong>{{ user()?.fullName }}</strong>
+    <small>{{ user()?.email }}</small>
+  </div>
+  <mat-divider />
+  <button mat-menu-item disabled>
+    <mat-icon>person_outline</mat-icon>
+    <span>My profile</span>
+  </button>
+  <button mat-menu-item disabled>
+    <mat-icon>tune</mat-icon>
+    <span>Preferences</span>
+  </button>
+  <mat-divider />
+  <button mat-menu-item (click)="logout()">
+    <mat-icon>logout</mat-icon>
+    <span>Sign out</span>
+  </button>
+</mat-menu>

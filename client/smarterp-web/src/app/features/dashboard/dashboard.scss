@@ -1,0 +1,221 @@
+:host {
+  display: block;
+}
+
+.crumb-icon {
+  font-size: 14px;
+  width: 14px;
+  height: 14px;
+}
+
+.sample-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--erp-space-3);
+  margin-bottom: var(--erp-space-6);
+  padding: var(--erp-space-4);
+  border: 1px solid var(--erp-warning-500);
+  border-left-width: 4px;
+  border-radius: var(--erp-radius-md);
+  background: var(--erp-warning-50);
+  color: var(--erp-text);
+  font-size: var(--erp-text-sm);
+  line-height: 1.55;
+
+  mat-icon {
+    flex: none;
+    color: var(--erp-warning-text);
+  }
+}
+
+:host-context(html[data-theme='dark']) .sample-banner {
+  background: var(--erp-pill-warning-bg);
+}
+
+// -----------------------------------------------------------------------------
+// KPI cards
+// -----------------------------------------------------------------------------
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--erp-space-5);
+  margin-bottom: var(--erp-space-5);
+}
+
+.kpi {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--erp-space-4);
+  padding: var(--erp-space-5);
+  border-radius: var(--erp-radius-lg);
+  border: 1px solid transparent;
+}
+
+// One modifier per card sets both the tint and the icon tile, so a card is never
+// styled by four ad-hoc declarations that drift apart.
+.kpi--sales    { background: var(--erp-kpi-sales-bg); }
+.kpi--purchase { background: var(--erp-kpi-purchase-bg); }
+.kpi--expense  { background: var(--erp-kpi-expense-bg); }
+.kpi--profit   { background: var(--erp-kpi-profit-bg); }
+
+.kpi--sales    .kpi__icon { background: var(--erp-kpi-sales-icon); }
+.kpi--purchase .kpi__icon { background: var(--erp-kpi-purchase-icon); }
+.kpi--expense  .kpi__icon { background: var(--erp-kpi-expense-icon); }
+.kpi--profit   .kpi__icon { background: var(--erp-kpi-profit-icon); }
+
+.kpi__label {
+  margin: 0;
+  font-size: var(--erp-text-sm);
+  font-weight: var(--erp-weight-medium);
+  color: var(--erp-text-muted);
+}
+
+.kpi__value {
+  margin: var(--erp-space-2) 0 0;
+  font-size: var(--erp-text-2xl);
+  font-weight: var(--erp-weight-bold);
+  letter-spacing: -0.01em;
+  color: var(--erp-text);
+  text-align: left; // .erp-numeric right-aligns for table columns; a card is not a column
+}
+
+.kpi__delta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: var(--erp-space-2) 0 0;
+  font-size: var(--erp-text-xs);
+  font-weight: var(--erp-weight-medium);
+
+  mat-icon {
+    font-size: 14px;
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.kpi__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--erp-radius-md);
+  color: #fff;
+
+  mat-icon { font-size: 22px; width: 22px; height: 22px; }
+}
+
+// -----------------------------------------------------------------------------
+// Panels
+// -----------------------------------------------------------------------------
+.panel-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: var(--erp-space-5);
+  margin-bottom: var(--erp-space-5);
+
+  @media (max-width: 1100px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.panel {
+  padding: var(--erp-space-5);
+  min-height: 300px;
+  display: flex;
+  flex-direction: column;
+}
+
+.panel__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--erp-space-3);
+  margin-bottom: var(--erp-space-4);
+}
+
+.panel__title {
+  font-size: var(--erp-text-lg);
+}
+
+.panel__hint {
+  font-size: var(--erp-text-xs);
+  color: var(--erp-text-subtle);
+}
+
+.panel__placeholder {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--erp-space-2);
+  border: 1px dashed var(--erp-border-strong);
+  border-radius: var(--erp-radius-md);
+  color: var(--erp-text-subtle);
+  text-align: center;
+  padding: var(--erp-space-6);
+
+  mat-icon {
+    font-size: 40px;
+    width: 40px;
+    height: 40px;
+    opacity: 0.5;
+  }
+
+  p { margin: 0; font-size: var(--erp-text-sm); }
+
+  small {
+    font-family: var(--erp-font-mono);
+    font-size: 11px;
+    color: var(--erp-text-disabled);
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Secondary stats
+// -----------------------------------------------------------------------------
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--erp-space-5);
+}
+
+.stat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--erp-space-4);
+  padding: var(--erp-space-5);
+}
+
+.stat__label {
+  margin: 0;
+  font-size: var(--erp-text-sm);
+  color: var(--erp-text-muted);
+}
+
+.stat__value {
+  margin: var(--erp-space-2) 0 0;
+  font-size: var(--erp-text-2xl);
+  font-weight: var(--erp-weight-bold);
+  text-align: left;
+}
+
+.stat__caption {
+  margin: var(--erp-space-1) 0 0;
+  font-size: var(--erp-text-xs);
+  color: var(--erp-text-subtle);
+}
+
+.stat__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--erp-icon-soft-bg);
+  color: var(--erp-icon-soft-fg);
+}

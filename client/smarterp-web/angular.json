@@ -33,24 +33,50 @@
               }
             ],
             "styles": [
+              "node_modules/material-icons/iconfont/filled.css",
+              "src/styles/tokens.css",
               "src/styles.scss"
-            ]
+            ],
+            "stylePreprocessorOptions": {
+              "includePaths": [
+                "src/styles"
+              ]
+            }
           },
           "configurations": {
             "production": {
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "500kB",
-                  "maximumError": "1MB"
+                  "maximumWarning": "700kB",
+                  "maximumError": "1.2MB"
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "4kB",
-                  "maximumError": "8kB"
+                  "maximumWarning": "8kB",
+                  "maximumError": "16kB"
                 }
               ],
-              "outputHashing": "all"
+              "outputHashing": "all",
+              "optimization": {
+                "scripts": true,
+                "fonts": true,
+                "styles": {
+                  "minify": true,
+                  // inlineCritical MUST stay false under our Content-Security-Policy.
+                  //
+                  // When true, Angular inlines the critical CSS and defers the rest with
+                  //     <link rel="stylesheet" media="print" onload="this.media='all'">
+                  // That onload is an INLINE EVENT HANDLER, which `script-src 'self'` blocks.
+                  // The link is never promoted, the stylesheet stays print-only, and the whole
+                  // Material theme silently never applies.
+                  //
+                  // It is silent because the inlined critical subset makes the page look
+                  // plausible. Caught by build/probes/ui-smoke.mjs, which fails the build on
+                  // any CSP violation reported by the browser.
+                  "inlineCritical": false
+                }
+              }
             },
             "development": {
               "optimization": false,
@@ -62,6 +88,9 @@
         },
         "serve": {
           "builder": "@angular/build:dev-server",
+          "options": {
+            "proxyConfig": "proxy.conf.json"
+          },
           "configurations": {
             "production": {
               "buildTarget": "smarterp-web:build:production"
@@ -91,6 +120,7 @@
               }
             ],
             "styles": [
+              "src/styles/tokens.css",
               "src/styles.scss"
             ]
           }

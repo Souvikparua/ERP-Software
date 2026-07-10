@@ -9,10 +9,27 @@ Be clear about the state of the build before you start it. SmartERP is **not** f
 | `SmartERP.Common`, `Contracts`, `EventBus`, `Exporting` | building blocks complete |
 | **Identity** service | **complete and runnable** — login, refresh with rotation + replay detection, logout, change password, users list |
 | **Gateway** (YARP) | routes Identity, validates JWT at the edge, rate-limits `/api/auth/*` |
-| **Web** (Angular 20) | scaffolded and containerised. **No UI yet** — the layout shell, login page and dashboard are the next commits |
-| HR, Inventory, Sales, Purchase, Finance, Reporting | project skeletons only. **Not in `docker-compose.yml`** — eight containers serving an empty Swagger page would be theatre |
+| **Web** (Angular 20) | **login, layout shell, dashboard, Users & Roles.** Dashboard figures are sample data behind a visible banner; Users & Roles is backed by the real API |
+| HR, Inventory, Sales, Purchase, Finance, Reporting | project skeletons only. **Not in `docker-compose.yml`** — six containers serving an empty Swagger page would be theatre |
 
 Services join Compose as their modules land.
+
+### The frontend
+
+Open <http://localhost:8080> and sign in. See [screenshots](screenshots/).
+
+| Screen | Backed by |
+| --- | --- |
+| Login | real `POST /api/auth/login` through the gateway |
+| Dashboard | **sample data**, behind a banner that says so. The eight cards span five services that do not exist yet |
+| Users & Roles | real `GET /api/users`, Admin only |
+| Theme toggle | persisted per device; `system` follows `prefers-color-scheme` |
+
+Sign in as `employee` and the sidebar loses **Users & Roles**, typing `/users` bounces you back to
+the dashboard, and the API returns **403**. Three layers, and only the last is a security control.
+
+The greyed sidebar entries (HR, Inventory, Sales…) are rendered on purpose rather than hidden. They
+show what the product will be, and cannot 404.
 
 ---
 

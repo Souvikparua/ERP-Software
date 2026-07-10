@@ -1,0 +1,102 @@
+<header class="erp-page-header">
+  <div>
+    <h1 class="erp-page-title">Users &amp; Roles</h1>
+    <nav class="erp-breadcrumb" aria-label="Breadcrumb">
+      <mat-icon aria-hidden="true" class="crumb-icon">home</mat-icon>
+      <span aria-hidden="true">/</span>
+      <span>Settings</span>
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">Users &amp; Roles</span>
+    </nav>
+  </div>
+
+  <button mat-flat-button color="primary" disabled>
+    <mat-icon>person_add</mat-icon>
+    Add User
+  </button>
+</header>
+
+<div class="erp-card">
+  @if (isLoading()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  <div class="erp-scroll-x">
+    <table class="data-table">
+      <caption class="erp-visually-hidden">
+        Users of SmartERP, with their roles and account status.
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col" class="col-num">#</th>
+          <th scope="col">Username</th>
+          <th scope="col">Full name</th>
+          <th scope="col">Email</th>
+          <th scope="col">Roles</th>
+          <th scope="col">Status</th>
+          <th scope="col">Last sign-in</th>
+          <th scope="col" class="col-actions">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.id; let i = $index) {
+          <tr>
+            <td class="col-num">{{ i + 1 }}</td>
+            <td class="cell-mono">{{ row.userName }}</td>
+            <td>{{ row.fullName }}</td>
+            <td class="cell-muted">{{ row.email }}</td>
+            <td>
+              <div class="role-chips">
+                @for (role of sortedRoles(row.roles); track role) {
+                  <span class="role-chip">{{ role }}</span>
+                }
+              </div>
+            </td>
+            <td>
+              @if (row.isLockedOut) {
+                <span class="erp-status-pill erp-status-pill--warning">Locked</span>
+              } @else if (row.isActive) {
+                <span class="erp-status-pill erp-status-pill--success">Active</span>
+              } @else {
+                <span class="erp-status-pill erp-status-pill--danger">Inactive</span>
+              }
+            </td>
+            <td class="cell-muted">
+              {{ row.lastLoginAtUtc ? (row.lastLoginAtUtc | date: 'dd/MM/yyyy HH:mm') : '—' }}
+            </td>
+            <td class="col-actions">
+              <!-- Icon-only buttons always carry an aria-label naming the ROW, not just the verb. -->
+              <button mat-icon-button [attr.aria-label]="'Edit ' + row.userName" disabled>
+                <mat-icon class="action-edit">edit</mat-icon>
+              </button>
+              <button mat-icon-button [attr.aria-label]="'Delete ' + row.userName" disabled>
+                <mat-icon class="action-delete">delete</mat-icon>
+              </button>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="8">
+              <div class="empty-state">
+                @if (loadFailed()) {
+                  <mat-icon aria-hidden="true">cloud_off</mat-icon>
+                  <p>Could not load users.</p>
+                  <button mat-stroked-button (click)="load()">Retry</button>
+                } @else if (!isLoading()) {
+                  <mat-icon aria-hidden="true">group_off</mat-icon>
+                  <p>No users found.</p>
+                }
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (rows().length) {
+    <footer class="table-footer">
+      <span>Showing 1 to {{ rows().length }} of {{ total() }} entries</span>
+    </footer>
+  }
+</div>

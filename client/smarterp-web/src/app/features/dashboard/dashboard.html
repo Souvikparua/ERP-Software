@@ -1,0 +1,108 @@
+<header class="erp-page-header">
+  <div>
+    <h1 class="erp-page-title">Dashboard</h1>
+    <nav class="erp-breadcrumb" aria-label="Breadcrumb">
+      <mat-icon aria-hidden="true" class="crumb-icon">home</mat-icon>
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">Dashboard</span>
+    </nav>
+  </div>
+
+  <button mat-flat-button color="primary" disabled>
+    <mat-icon>tune</mat-icon>
+    Customize Dashboard
+  </button>
+</header>
+
+<!--
+  Not a toast, not a console warning. A banner the user cannot miss.
+
+  A dashboard that renders convincing but fabricated numbers is worse than one that renders
+  none: somebody quotes it in a meeting. It stays until the Reporting service is wired up.
+-->
+@if (isSampleData) {
+  <div class="sample-banner" role="status">
+    <mat-icon aria-hidden="true">info</mat-icon>
+    <div>
+      <strong>Sample data.</strong>
+      These figures span Sales, Purchase, Finance, HR and Inventory. Those services are not built
+      yet, so nothing here comes from the database. Only <a routerLink="/users">Users &amp; Roles</a>
+      and sign-in are live.
+    </div>
+  </div>
+}
+
+<!-- KPI row -->
+<section class="kpi-grid" aria-label="Key figures">
+  @for (kpi of kpis; track kpi.key) {
+    <article class="kpi" [class]="'kpi--' + kpi.key">
+      <div class="kpi__body">
+        <p class="kpi__label">{{ kpi.label }}</p>
+
+        <!--
+          `1.0-0` drops the decimals on a KPI card. Under en-IN this renders ₹25,60,000 -
+          lakh grouping - not ₹2,560,000. Getting that wrong is the single most visible way
+          to look like the software was written for the wrong country.
+        -->
+        <p class="kpi__value erp-numeric">{{ kpi.value | currency: 'INR' : 'symbol-narrow' : '1.0-0' }}</p>
+
+        <p
+          class="kpi__delta"
+          [class.erp-delta--up]="kpi.deltaPercent >= 0"
+          [class.erp-delta--down]="kpi.deltaPercent < 0">
+          <mat-icon aria-hidden="true">{{ kpi.deltaPercent >= 0 ? 'arrow_upward' : 'arrow_downward' }}</mat-icon>
+          <span aria-hidden="true">
+            {{ kpi.deltaPercent > 0 ? '+' : '' }}{{ kpi.deltaPercent }}% from last month
+          </span>
+          <span class="erp-visually-hidden">{{ deltaLabel(kpi.deltaPercent) }}</span>
+        </p>
+      </div>
+
+      <div class="kpi__icon" aria-hidden="true">
+        <mat-icon>{{ kpi.icon }}</mat-icon>
+      </div>
+    </article>
+  }
+</section>
+
+<!-- Charts. Placeholders until Reporting exposes /api/dashboard/sales-overview. -->
+<section class="panel-grid">
+  <div class="erp-card panel">
+    <header class="panel__header">
+      <h2 class="panel__title">Sales Overview</h2>
+      <span class="panel__hint">This Year vs Last Year</span>
+    </header>
+    <div class="panel__placeholder">
+      <mat-icon aria-hidden="true">show_chart</mat-icon>
+      <p>Line chart lands with the Reporting service.</p>
+      <small>GET /api/dashboard/sales-overview?year=2026</small>
+    </div>
+  </div>
+
+  <div class="erp-card panel">
+    <header class="panel__header">
+      <h2 class="panel__title">Top Selling Products</h2>
+    </header>
+    <div class="panel__placeholder">
+      <mat-icon aria-hidden="true">inventory_2</mat-icon>
+      <p>Needs the Inventory and Sales services.</p>
+      <small>GET /api/dashboard/top-products?take=5</small>
+    </div>
+  </div>
+</section>
+
+<!-- Secondary stat row -->
+<section class="stat-grid" aria-label="Secondary figures">
+  @for (stat of stats; track stat.label) {
+    <article class="erp-card stat">
+      <div>
+        <p class="stat__label">{{ stat.label }}</p>
+        <p class="stat__value erp-numeric">{{ stat.value | number }}</p>
+        <p class="stat__caption">{{ stat.caption }}</p>
+      </div>
+      <div class="stat__icon" aria-hidden="true">
+        <mat-icon>{{ stat.icon }}</mat-icon>
+      </div>
+    </article>
+  }
+</section>

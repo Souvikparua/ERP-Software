@@ -1,7 +1,7 @@
 # SmartERP — UI Design System
 
 Derived from the approved dashboard mockup. This document is the contract between the design
-and the Angular implementation. Tokens live in [`client/design-system/tokens.css`](../client/design-system/tokens.css);
+and the Angular implementation. Tokens live in [`client/smarterp-web/src/styles/tokens.css`](../client/smarterp-web/src/styles/tokens.css);
 this file explains *why* they are what they are, and what the mockup implies for the API.
 
 ---
@@ -58,7 +58,7 @@ white expanded sidebar, while Employees / Products / Leave show a dark navy coll
 
 ## 2. Colour
 
-Full palette in [`tokens.css`](../client/design-system/tokens.css). The decisions worth stating:
+Full palette in [`tokens.css`](../client/smarterp-web/src/styles/tokens.css). The decisions worth stating:
 
 ### Two accent tokens, not one
 

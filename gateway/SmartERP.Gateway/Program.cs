@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
 using SmartERP.Common.Constants;
+using SmartERP.Common.Models;
 
 // Bootstrap logger, so a configuration failure produces a log line rather than an empty container.
 Log.Logger = new LoggerConfiguration()
@@ -82,7 +83,11 @@ try
         .AllowAnyHeader()
         .AllowAnyMethod()
         .AllowCredentials()
-        .WithExposedHeaders(ErpHeaders.CorrelationId, ErpHeaders.TraceId)));
+        // A response header the browser receives is NOT readable by JavaScript unless it is
+        // exposed here. Retry-After was being set on every 429 and silently discarded by CORS, so
+        // the SPA could only say "wait a minute" instead of "wait 60 seconds". Same for the
+        // correlation id, which is the one value a user can quote in a bug report.
+        .WithExposedHeaders(ErpHeaders.CorrelationId, ErpHeaders.TraceId, "Retry-After")));
 
     // -----------------------------------------------------------------------------------------
     // Rate limiting. Login is the endpoint an attacker hammers; the account lockout in Identity
@@ -92,6 +97,28 @@ try
     builder.Services.AddRateLimiter(options =>
     {
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+        // A bare 429 with no body is worse than useless to a client. Every other endpoint returns
+        // an ApiResponse, so the SPA unwraps `body.message` - and on an empty 429 it falls through
+        // to its default, telling a user with the CORRECT password that it is wrong. They retype
+        // it, hit the limiter again, and conclude the product is broken.
+        //
+        // Emit the same envelope, plus Retry-After so the client can say how long to wait.
+        options.OnRejected = async (context, cancellationToken) =>
+        {
+            context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+            context.HttpContext.Response.ContentType = "application/json";
+
+            var seconds = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter)
+                ? (int)retryAfter.TotalSeconds
+                : 60;
+
+            context.HttpContext.Response.Headers.RetryAfter = seconds.ToString();
+
+            await context.HttpContext.Response.WriteAsJsonAsync(
+                ApiResponse.Fail($"Too many requests. Please wait {seconds} seconds and try again."),
+                cancellationToken);
+        };
 
         // "default" and "disable" are RESERVED policy names in YARP. Registering one of them and
         // then naming it in a route's RateLimiterPolicy makes the proxy refuse to load its config

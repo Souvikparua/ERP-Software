@@ -1,0 +1,501 @@
+/**
+ * ui-smoke.mjs
+ *
+ * Drives the real SPA in a real browser against the real stack:
+ *
+ *   1. load  http://localhost:8080  -> guard redirects to /login
+ *   2. type the demo credentials and submit
+ *   3. assert we land on /dashboard with KPI cards rendered
+ *   4. navigate to /users and assert the table is filled from GET /api/users
+ *   5. sign out and assert we are bounced back to /login
+ *   6. fail on ANY console error or CSP violation collected along the way
+ *
+ * Speaks Chrome DevTools Protocol over the WebSocket that Node 22 ships natively, so this
+ * needs no puppeteer, no playwright, and no npm install.
+ *
+ *   node build/probes/ui-smoke.mjs
+ */
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+const WEB = 'http://localhost:8080';
+const PORT = 9333;
+
+const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const SHOT_DIR = join(REPO_ROOT, 'docs', 'screenshots');
+
+const CHROME = [
+  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+  '/usr/bin/google-chrome',
+].find((p) => existsSync(p));
+
+if (!CHROME) {
+  console.error('Chrome not found.');
+  process.exit(1);
+}
+
+let failures = 0;
+const consoleErrors = [];
+
+/**
+ * Set when the gateway throttles us and we wait the window out. The browser logs that 429 as a
+ * network console error, which is correct and expected - we caused it. Tolerating it here is
+ * narrow: only a 429 on the login endpoint, and only when we actually observed a throttle.
+ * CSP violations and JavaScript exceptions remain hard failures.
+ */
+let wasThrottled = false;
+
+const check = (ok, label, detail = '') => {
+  console.log(`  ${ok ? '[pass]' : '[FAIL]'} ${label}${ok ? '' : `  ${detail}`}`);
+  if (!ok) failures++;
+};
+
+/**
+ * Clears account lockouts before the run.
+ *
+ * auth-flow.ps1 deliberately locks `employee` to prove the lockout works, and a lockout lasts
+ * fifteen minutes. Running that probe and then this one made this one hang on
+ * "timed out waiting for employee reaches the dashboard" - a failure message that says nothing
+ * about the actual cause. The two probes share database state; each resets what it depends on.
+ *
+ * The sqlcmd flags are not decoration:
+ *   -b  otherwise sqlcmd exits 0 on a T-SQL error and a broken reset reports success
+ *   -I  QUOTED_IDENTIFIER ON, required for DML on a table with a filtered index. auth.Users has three.
+ */
+function resetLockouts() {
+  const envPath = join(REPO_ROOT, '.env');
+  if (!existsSync(envPath)) {
+    console.log('         [warn] .env not found; skipping lockout reset');
+    return;
+  }
+
+  const saPassword = readFileSync(envPath, 'utf8')
+    .split(/\r?\n/)
+    .find((line) => line.startsWith('MSSQL_SA_PASSWORD='))
+    ?.slice('MSSQL_SA_PASSWORD='.length);
+
+  if (!saPassword) {
+    console.log('         [warn] MSSQL_SA_PASSWORD missing from .env; skipping lockout reset');
+    return;
+  }
+
+  try {
+    execFileSync('docker', [
+      'exec', 'smarterp-sqlserver', '/opt/mssql-tools18/bin/sqlcmd',
+      '-S', 'localhost', '-U', 'sa', '-P', saPassword, '-C', '-b', '-I',
+      '-d', 'SmartERP_Identity',
+      '-Q', 'UPDATE auth.Users SET FailedLoginAttempts = 0, LockoutEndsAtUtc = NULL;',
+    ], { stdio: 'pipe' });
+    console.log('         account lockouts cleared');
+  } catch (error) {
+    console.log(`  [FAIL] could not clear lockouts: ${error.stderr?.toString().trim() ?? error.message}`);
+    failures++;
+  }
+}
+
+// ---------------------------------------------------------------------------- CDP plumbing
+let nextId = 1;
+const pending = new Map();
+const listeners = [];
+
+function send(ws, method, params = {}, sessionId) {
+  const id = nextId++;
+  ws.send(JSON.stringify({ id, method, params, sessionId }));
+  return new Promise((resolve, reject) => {
+    pending.set(id, { resolve, reject });
+    setTimeout(() => {
+      if (pending.delete(id)) reject(new Error(`${method} timed out`));
+    }, 30_000);
+  });
+}
+
+/** Polls an expression in the page until it is truthy, or gives up. */
+async function waitFor(ws, sessionId, expression, label, timeoutMs = 15_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const { result } = await send(ws, 'Runtime.evaluate', { expression, returnByValue: true }, sessionId);
+    if (result.value) return result.value;
+    await sleep(250);
+  }
+  throw new Error(`timed out waiting for ${label}`);
+}
+
+async function evaluate(ws, sessionId, expression) {
+  const { result, exceptionDetails } = await send(
+    ws,
+    'Runtime.evaluate',
+    { expression, returnByValue: true, awaitPromise: true },
+    sessionId,
+  );
+  if (exceptionDetails) throw new Error(exceptionDetails.text ?? 'evaluate threw');
+  return result.value;
+}
+
+/**
+ * Writes a PNG into docs/screenshots.
+ *
+ * These are the "expected UI" deliverable, and they are generated rather than hand-captured on
+ * purpose: a screenshot pasted into a README rots the moment someone changes a colour, and
+ * nobody notices. These are regenerated by the same run that asserts the page is correct.
+ */
+async function shot(ws, sessionId, name) {
+  await sleep(500); // let Material's ripple and menu animations settle
+  const { data } = await send(ws, 'Page.captureScreenshot', { format: 'png' }, sessionId);
+  mkdirSync(SHOT_DIR, { recursive: true });
+  const file = join(SHOT_DIR, `${name}.png`);
+  writeFileSync(file, Buffer.from(data, 'base64'));
+  console.log(`         saved docs/screenshots/${name}.png`);
+}
+
+/**
+ * Forces a theme and waits for it to take effect.
+ *
+ * The toggle button is not enough: ThemeService persists the choice to localStorage, so a second
+ * run of this probe starts in whatever theme the first one left behind. That silently produced a
+ * file called `02-dashboard-light.png` containing a dark screenshot, and a `theme toggles` check
+ * that passed for the wrong reason. Screenshots must be deterministic or they are decoration.
+ */
+async function setTheme(ws, sessionId, mode) {
+  await evaluate(ws, sessionId, `localStorage.setItem('smarterp.theme', '${mode}'); true`);
+  await send(ws, 'Page.reload', {}, sessionId);
+  await waitFor(
+    ws,
+    sessionId,
+    `document.documentElement.getAttribute('data-theme') === '${mode}'`,
+    `data-theme=${mode}`,
+  );
+  await waitFor(ws, sessionId, `!!document.querySelector('.kpi')`, 'dashboard re-render');
+}
+
+async function attemptSignIn(ws, sessionId, userName) {
+  await evaluate(ws, sessionId, `
+    (() => {
+      const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      const type = (selector, value) => {
+        const el = document.querySelector(selector);
+        setValue.call(el, value);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      type('input[formcontrolname="userNameOrEmail"]', ${JSON.stringify(userName)});
+      type('input[formcontrolname="password"]', 'SmartERP@2026');
+      document.querySelector('button[type="submit"]').click();
+      return true;
+    })()
+  `);
+
+  // Wait for EITHER outcome, then report which. Waiting only for success turns "account is
+  // locked" into "timed out waiting for the dashboard", a message that sends the next person
+  // looking in entirely the wrong place. Read the <span>, not the whole banner - textContent on
+  // the banner includes the mat-icon ligature ("error_outline").
+  const deadline = Date.now() + 20_000;
+  while (Date.now() < deadline) {
+    const state = await evaluate(ws, sessionId, `
+      ({
+        path: location.pathname,
+        error: document.querySelector('.login__error span')?.textContent?.trim() ?? null
+      })
+    `);
+    if (state.path === '/dashboard') return { ok: true };
+    if (state.error) return { ok: false, error: state.error };
+    await sleep(250);
+  }
+  return { ok: false, error: 'no navigation and no error message' };
+}
+
+/**
+ * Signs in, tolerating the gateway's rate limiter.
+ *
+ * /api/auth/* is capped at 10 requests per minute per IP. auth-flow.ps1 deliberately exhausts that
+ * bucket to prove it works, so running the two probes back to back leaves this one throttled. The
+ * limiter is a fixed window, so waiting it out is the whole remedy.
+ *
+ * Do NOT "fix" this by raising the limit. It is the only thing standing between an attacker and a
+ * password spray across every account, which per-account lockout cannot stop.
+ */
+async function signIn(ws, sessionId, userName) {
+  let attempt = await attemptSignIn(ws, sessionId, userName);
+  if (attempt.ok) return;
+
+  if (/too many/i.test(attempt.error)) {
+    wasThrottled = true;
+    console.log(`         throttled by the gateway ("${attempt.error}") - waiting out the window`);
+    await sleep(62_000);
+    attempt = await attemptSignIn(ws, sessionId, userName);
+    if (attempt.ok) return;
+  }
+
+  throw new Error(`sign-in as ${userName} was refused: ${attempt.error}`);
+}
+
+// ---------------------------------------------------------------------------- main
+const chrome = spawn(CHROME, [
+  '--headless=new',
+  '--disable-gpu',
+  '--no-first-run',
+  '--no-default-browser-check',
+  `--remote-debugging-port=${PORT}`,
+  '--user-data-dir=' + process.env.TEMP + '\\smarterp-ui-smoke',
+  'about:blank',
+], { stdio: 'ignore' });
+
+process.on('exit', () => chrome.kill());
+
+// Wait for the debugging endpoint to come up.
+let version;
+for (let i = 0; i < 40 && !version; i++) {
+  try {
+    version = await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json();
+  } catch {
+    await sleep(250);
+  }
+}
+if (!version) {
+  console.error('Chrome debugging endpoint never came up.');
+  process.exit(1);
+}
+
+const ws = new WebSocket(version.webSocketDebuggerUrl);
+await new Promise((resolve, reject) => {
+  ws.addEventListener('open', resolve, { once: true });
+  ws.addEventListener('error', reject, { once: true });
+});
+
+ws.addEventListener('message', (event) => {
+  const msg = JSON.parse(event.data);
+  if (msg.id && pending.has(msg.id)) {
+    const { resolve, reject } = pending.get(msg.id);
+    pending.delete(msg.id);
+    msg.error ? reject(new Error(msg.error.message)) : resolve(msg.result);
+    return;
+  }
+  listeners.forEach((fn) => fn(msg));
+});
+
+// Attach to a fresh tab.
+const { targetId } = await send(ws, 'Target.createTarget', { url: 'about:blank' });
+const { sessionId } = await send(ws, 'Target.attachToTarget', { targetId, flatten: true });
+
+await send(ws, 'Page.enable', {}, sessionId);
+await send(ws, 'Runtime.enable', {}, sessionId);
+await send(ws, 'Log.enable', {}, sessionId);
+
+// A fixed viewport, so the screenshots are reproducible and the sidebar is in its desktop
+// layout rather than the mobile drawer (which kicks in below 1024px).
+await send(ws, 'Emulation.setDeviceMetricsOverride', {
+  width: 1440, height: 900, deviceScaleFactor: 1, mobile: false,
+}, sessionId);
+
+// Console errors and CSP violations both surface here. A CSP violation is silent in the UI
+// and fatal in production - the font never loads, the XHR never fires - so it must fail the build.
+listeners.push((msg) => {
+  if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') {
+    const { source, text, url, lineNumber } = msg.params.entry;
+    const where = url ? ` (${url}${lineNumber != null ? `:${lineNumber}` : ''})` : '';
+    consoleErrors.push(`[${source}] ${text}${where}`);
+  }
+  if (msg.method === 'Runtime.exceptionThrown') {
+    consoleErrors.push(`[exception] ${msg.params.exceptionDetails.text}`);
+  }
+});
+
+console.log('');
+console.log('=== 0. Reset =============================================');
+resetLockouts();
+
+// Wipe any token, theme or sidebar preference a previous run persisted. Without this the probe
+// is not idempotent: it inherits a signed-in session and whatever theme it last left behind.
+await send(ws, 'Page.navigate', { url: WEB }, sessionId);
+await sleep(1200);
+await evaluate(ws, sessionId, `localStorage.clear(); sessionStorage.clear(); true`);
+console.log('         localStorage cleared');
+
+console.log('');
+console.log('=== 1. Unauthenticated visit redirects to /login ===========');
+await send(ws, 'Page.navigate', { url: `${WEB}/dashboard` }, sessionId);
+await waitFor(ws, sessionId, `!!document.querySelector('app-login')`, 'login component');
+const urlAfterGuard = await evaluate(ws, sessionId, 'location.pathname');
+check(urlAfterGuard === '/login', 'authGuard redirects /dashboard -> /login', `got ${urlAfterGuard}`);
+check(
+  await evaluate(ws, sessionId, `!!document.querySelector('input[formcontrolname="userNameOrEmail"]')`),
+  'the sign-in form is rendered',
+);
+await shot(ws, sessionId, '01-login');
+
+console.log('');
+console.log('=== 2. Sign in with the seeded admin ======================');
+await signIn(ws, sessionId, 'admin');
+
+await waitFor(ws, sessionId, `location.pathname === '/dashboard'`, 'navigation to /dashboard', 20_000);
+check(true, 'login succeeds and routes to /dashboard');
+
+check(
+  await waitFor(ws, sessionId, `document.querySelectorAll('.kpi').length === 4`, 'four KPI cards'),
+  'four KPI cards render',
+);
+
+const rupee = await evaluate(ws, sessionId, `document.querySelector('.kpi__value')?.textContent?.trim()`);
+console.log(`         first KPI: ${rupee}`);
+check(rupee?.includes('₹'), 'KPI renders the rupee symbol', rupee);
+// en-IN lakh grouping: 25,60,000 - NOT 2,560,000. This is the whole point of LOCALE_ID.
+check(rupee?.includes('25,60,000'), 'en-IN lakh grouping (25,60,000, not 2,560,000)', rupee);
+
+check(
+  await evaluate(ws, sessionId, `!!document.querySelector('.sample-banner')`),
+  'sample-data banner is visible (figures are not real yet)',
+);
+
+// Angular's inlineCritical defers the real stylesheet as media="print" and promotes it with an
+// inline onload handler that our CSP blocks. If it is ever re-enabled, the link stays print-only
+// and the Material theme never applies - while the page still looks roughly right.
+const printOnly = await evaluate(
+  ws,
+  sessionId,
+  `Array.from(document.querySelectorAll('link[rel="stylesheet"]')).some(l => l.media === 'print')`,
+);
+check(!printOnly, 'no stylesheet is left stuck at media="print" (inlineCritical is off)');
+
+// The whole point of the global stylesheet: if it did not apply, the card has no background.
+const cardBg = await evaluate(
+  ws,
+  sessionId,
+  `(() => { const el = document.querySelector('.panel'); return el ? getComputedStyle(el).borderRadius : ''; })()`,
+);
+check(cardBg === '12px', 'global stylesheet applied (.erp-card radius = 12px)', `got "${cardBg}"`);
+
+const navLabels = await evaluate(
+  ws,
+  sessionId,
+  `Array.from(document.querySelectorAll('.sidebar__label')).map(e => e.textContent.trim())`,
+);
+console.log(`         sidebar: ${navLabels.join(', ')}`);
+check(navLabels.includes('Users & Roles'), 'admin sees the Users & Roles item');
+
+await setTheme(ws, sessionId, 'light');
+await shot(ws, sessionId, '02-dashboard-light');
+
+console.log('');
+console.log('=== 3. Users screen loads from the real API ===============');
+await evaluate(ws, sessionId, `
+  Array.from(document.querySelectorAll('.sidebar__link'))
+    .find(a => a.textContent.includes('Users'))?.click()
+`);
+await waitFor(ws, sessionId, `location.pathname === '/users'`, 'navigation to /users');
+
+const rowCount = await waitFor(
+  ws,
+  sessionId,
+  `(() => { const n = document.querySelectorAll('.data-table tbody tr').length; return n >= 5 ? n : 0; })()`,
+  'user rows',
+);
+check(rowCount === 5, 'GET /api/users returned the 5 seeded users', `rows=${rowCount}`);
+
+const firstUser = await evaluate(ws, sessionId, `document.querySelector('.data-table tbody tr .cell-mono')?.textContent?.trim()`);
+check(firstUser === 'admin', 'first row is admin (sorted by userName)', firstUser);
+
+check(
+  await evaluate(ws, sessionId, `!!document.querySelector('.erp-status-pill--success')`),
+  'status pills render',
+);
+await shot(ws, sessionId, '03-users');
+
+console.log('');
+console.log('=== 4. Theme toggle flips data-theme ======================');
+// Back to the dashboard, in a KNOWN light state, so the assertion below is not a coin flip.
+await evaluate(ws, sessionId, `
+  Array.from(document.querySelectorAll('.sidebar__link'))
+    .find(a => a.textContent.includes('Dashboard'))?.click()
+`);
+await waitFor(ws, sessionId, `location.pathname === '/dashboard'`, 'back to dashboard');
+await setTheme(ws, sessionId, 'light');
+
+await evaluate(ws, sessionId, `
+  Array.from(document.querySelectorAll('button'))
+    .find(b => (b.getAttribute('aria-label') || '').includes('theme'))?.click()
+`);
+await sleep(400);
+const after = await evaluate(ws, sessionId, `document.documentElement.getAttribute('data-theme')`);
+check(after === 'dark', `light -> dark on toggle`, `got ${after}`);
+check(
+  await evaluate(ws, sessionId, `localStorage.getItem('smarterp.theme') === 'dark'`),
+  'the choice is persisted to localStorage',
+);
+await shot(ws, sessionId, '04-dashboard-dark');
+
+console.log('');
+console.log('=== 5. Sign out ===========================================');
+await evaluate(ws, sessionId, `
+  Array.from(document.querySelectorAll('button'))
+    .find(b => (b.getAttribute('aria-label') || '').includes('Account'))?.click()
+`);
+await sleep(600);
+await evaluate(ws, sessionId, `
+  Array.from(document.querySelectorAll('.mat-mdc-menu-item'))
+    .find(b => b.textContent.includes('Sign out'))?.click()
+`);
+await waitFor(ws, sessionId, `location.pathname === '/login'`, 'redirect to /login after sign out');
+check(true, 'sign out clears the session and returns to /login');
+check(
+  await evaluate(ws, sessionId, `localStorage.getItem('smarterp.accessToken') === null`),
+  'the access token is removed from storage',
+);
+
+console.log('');
+console.log('=== 6. Role-based access as `employee` ====================');
+// The sidebar hides what the user cannot reach, the guard blocks the route, and the server
+// refuses the request. Three layers, and only the last one is a security control - so this
+// checks the guard actually redirects rather than rendering an empty screen.
+await waitFor(ws, sessionId, `!!document.querySelector('app-login')`, 'login form');
+await signIn(ws, sessionId, 'employee');
+await waitFor(ws, sessionId, `location.pathname === '/dashboard'`, 'employee reaches the dashboard');
+check(true, 'employee signs in');
+
+const employeeNav = await evaluate(
+  ws,
+  sessionId,
+  `Array.from(document.querySelectorAll('.sidebar__label')).map(e => e.textContent.trim())`,
+);
+console.log(`         sidebar: ${employeeNav.join(', ')}`);
+check(!employeeNav.includes('Users & Roles'), 'sidebar hides Users & Roles from employee');
+check(employeeNav.includes('Dashboard'), 'employee still sees the Dashboard');
+
+// Theme survives sign-out on purpose - it is a device preference, not session state - so force
+// light here rather than inheriting `dark` from the toggle test.
+await setTheme(ws, sessionId, 'light');
+await shot(ws, sessionId, '05-dashboard-employee');
+
+// Type the URL directly, as a curious user would.
+await send(ws, 'Page.navigate', { url: `${WEB}/users` }, sessionId);
+await sleep(2500);
+const landedOn = await evaluate(ws, sessionId, `location.pathname`);
+check(landedOn === '/dashboard', 'roleGuard bounces employee off /users back to /dashboard', `landed on ${landedOn}`);
+
+console.log('');
+console.log('=== 7. Console and CSP ====================================');
+
+// A 429 on the login endpoint is an error we deliberately caused and then handled. Everything
+// else - CSP violations, JS exceptions, failed asset loads - stays fatal.
+const expectedThrottle = (entry) => wasThrottled && /429/.test(entry) && /api\/auth\/login/.test(entry);
+const realErrors = consoleErrors.filter((entry) => !expectedThrottle(entry));
+
+if (wasThrottled) {
+  console.log('         (tolerating the 429 this run provoked on /api/auth/login)');
+}
+
+if (realErrors.length === 0) {
+  check(true, 'no console errors and no CSP violations');
+} else {
+  check(false, 'console was clean', '');
+  realErrors.slice(0, 8).forEach((e) => console.log(`         ${e}`));
+}
+
+console.log('');
+console.log('===========================================================');
+if (failures === 0) {
+  console.log('ALL UI CHECKS PASSED');
+}
+chrome.kill();
+process.exit(failures === 0 ? 0 : 1);

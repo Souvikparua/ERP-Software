@@ -89,7 +89,7 @@ The floor is therefore raised to `^20.3.26`. The caret still permits forward pat
 ### Negative
 
 - **Angular Material 20 uses the M3 theming API.** Design tokens integrate through `mat.theme()` and
-  `mat.*-overrides()` rather than the removed `mat.define-light-theme()`. `client/design-system/tokens.css`
+  `mat.*-overrides()` rather than the removed `mat.define-light-theme()`. `client/smarterp-web/src/styles/tokens.css`
   is unaffected — it is plain CSS custom properties — but the Material theme file that consumes it is
   written against M3.
 - **File naming changed.** Angular 20 scaffolds `app.ts` / `app.html` / `app.scss`, dropping the

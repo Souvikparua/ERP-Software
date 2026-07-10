@@ -1,0 +1,17 @@
+{
+  "//": [
+    "Used only by `ng serve` on :4200. The Docker build never sees this file - there, nginx",
+    "serves the bundle and the browser calls the gateway origin directly via",
+    "window.__SMARTERP_CONFIG__.apiBaseUrl.",
+    "",
+    "Without this, ng serve would hit http://localhost:4200/api/... and 404. Proxying instead of",
+    "pointing apiBaseUrl at :5000 keeps the dev origin same-origin, so CORS behaves the same way",
+    "locally as it does behind the gateway."
+  ],
+  "/api": {
+    "target": "http://localhost:5000",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  }
+}

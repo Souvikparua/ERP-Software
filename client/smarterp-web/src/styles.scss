@@ -1,1 +1,192 @@
-/* You can add global styles to this file, and also import other style files */
+// =============================================================================
+// SmartERP - global stylesheet
+//
+// tokens.css is loaded BEFORE this file (see angular.json "styles"), so every
+// --erp-* custom property already exists by the time anything here runs.
+//
+// Nothing here hard-codes a colour. If a shade is missing, add it to
+// src/styles/tokens.css - that file is the single source of truth, and it is
+// gated by build/probes/contrast-check.ps1.
+// =============================================================================
+
+@use '@angular/material' as mat;
+
+// -----------------------------------------------------------------------------
+// Angular Material 20 uses the M3 theming API. mat.define-light-theme() from the
+// Angular 15-17 era no longer exists - the one real migration cost of moving off
+// the Angular 18 named in the original spec. See docs/adr/ADR-002.
+// -----------------------------------------------------------------------------
+// Must match --erp-font-sans in tokens.css. Material's typography config wants a real font
+// stack, not a var() - it interpolates the value into generated CSS at build time.
+//
+// The default is `Roboto`, which we do not ship. Browsers would fall back to generic sans for
+// every mat-* control while the rest of the page rendered in Segoe UI: two typefaces on one
+// screen, and nothing in the code saying why.
+$erp-font-stack: (Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif);
+
+html {
+  @include mat.theme((
+    color: (
+      primary: mat.$azure-palette,
+      tertiary: mat.$blue-palette,
+    ),
+    typography: (
+      plain-family: $erp-font-stack,
+      brand-family: $erp-font-stack,
+    ),
+    density: 0,
+  ));
+
+  // ThemeService drives data-theme on <html>. color-scheme must follow it, or
+  // Material's surfaces and ours disagree about which theme is active, and form
+  // controls render with the browser's default (light) chrome on a dark page.
+  color-scheme: light;
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+// -----------------------------------------------------------------------------
+// Re-point Material's system tokens at ours. Done once here, so every mat-*
+// component inherits the mockup's palette without a component-level override.
+// -----------------------------------------------------------------------------
+html {
+  --mat-sys-primary: var(--erp-primary);
+  --mat-sys-on-primary: var(--erp-primary-contrast);
+  --mat-sys-surface: var(--erp-surface);
+  --mat-sys-surface-container: var(--erp-surface-raised);
+  --mat-sys-surface-container-low: var(--erp-surface);
+  --mat-sys-surface-container-high: var(--erp-surface-raised);
+  --mat-sys-on-surface: var(--erp-text);
+  --mat-sys-on-surface-variant: var(--erp-text-muted);
+  --mat-sys-outline: var(--erp-border-strong);
+  --mat-sys-outline-variant: var(--erp-border);
+  --mat-sys-error: var(--erp-danger-text);
+  --mat-sys-background: var(--erp-bg);
+  --mat-sys-corner-medium: var(--erp-radius-md);
+  --mat-sys-corner-large: var(--erp-radius-lg);
+}
+
+// -----------------------------------------------------------------------------
+// Base
+// -----------------------------------------------------------------------------
+* { box-sizing: border-box; }
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--erp-bg);
+  color: var(--erp-text);
+  font-family: var(--erp-font-sans);
+  font-size: var(--erp-text-base);
+  line-height: var(--erp-leading-normal);
+  -webkit-font-smoothing: antialiased;
+
+  // The page never scrolls sideways. Wide tables and charts scroll inside
+  // their own container instead.
+  overflow-x: hidden;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  margin: 0;
+  font-weight: var(--erp-weight-semibold);
+  line-height: var(--erp-leading-tight);
+  color: var(--erp-text);
+}
+
+a {
+  color: var(--erp-primary-text);
+  text-decoration: none;
+
+  &:hover { text-decoration: underline; }
+}
+
+// -----------------------------------------------------------------------------
+// Primitives lifted straight from the mockup
+// -----------------------------------------------------------------------------
+
+// The rounded card every panel sits in.
+.erp-card {
+  background: var(--erp-surface);
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-lg);
+  box-shadow: var(--erp-shadow-sm);
+}
+
+// Page title + breadcrumb left, primary action right.
+.erp-page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--erp-space-4);
+  margin-bottom: var(--erp-space-6);
+  flex-wrap: wrap;
+}
+
+.erp-page-title {
+  font-size: var(--erp-text-xl);
+  font-weight: var(--erp-weight-semibold);
+}
+
+.erp-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: var(--erp-space-2);
+  margin-top: var(--erp-space-1);
+  font-size: var(--erp-text-xs);
+  color: var(--erp-text-subtle);
+
+  a { color: var(--erp-text-subtle); }
+  a:hover { color: var(--erp-primary-text); }
+}
+
+// Wide content scrolls inside itself, never the page body.
+// (No -webkit-overflow-scrolling: touch. It was needed for iOS < 13 and is now a
+// no-op that only earns a linter warning.)
+.erp-scroll-x {
+  overflow-x: auto;
+}
+
+.erp-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+// Material's default focus ring is easy to lose on a dense screen. Ours is not.
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--erp-primary-500);
+  outline-offset: 2px;
+}
+
+// Themed scrollbars, so dark mode does not get a bright white gutter.
+//
+// Two mechanisms on purpose, not by accident. scrollbar-width/-color are the
+// standard properties (Firefox, Chrome 121+); the ::-webkit-scrollbar block below
+// covers Safari and older Chrome, which ignore them. Each browser applies exactly
+// one. A linter will flag the standard pair as "not supported by Safari" - that is
+// what the WebKit block is for.
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--erp-border-strong) transparent;
+}
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--erp-border-strong);
+  border-radius: var(--erp-radius-pill);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}

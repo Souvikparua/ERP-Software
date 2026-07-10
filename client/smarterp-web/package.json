@@ -42,6 +42,7 @@
     "no patched version and never will. See docs/ADR-002-angular-version.md."
   ],
   "dependencies": {
+    "@angular/animations": "^20.3.26",
     "@angular/cdk": "^20.2.0",
     "@angular/common": "^20.3.26",
     "@angular/compiler": "^20.3.26",
@@ -52,6 +53,7 @@
     "@angular/router": "^20.3.26",
     "bootstrap": "^5.3.3",
     "chart.js": "^4.4.6",
+    "material-icons": "^1.13.14",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
     "zone.js": "~0.15.0"
