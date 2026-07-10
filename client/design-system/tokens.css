@@ -1,0 +1,454 @@
+/* ===========================================================================
+   SmartERP - Design Tokens
+   ---------------------------------------------------------------------------
+   Single source of truth for colour, type, spacing, radius and elevation.
+   Angular Material's theme and the Bootstrap utility layer both read from
+   these variables, so there is exactly one place to change a colour.
+
+   Values were derived from the approved dashboard mockup. Anything marked
+   "eyeballed" was read off the image rather than a spec sheet - tune here and
+   the whole application follows.
+
+   Theming contract
+   ----------------
+   :root                       -> light theme (the mockup's default)
+   :root[data-theme="dark"]    -> dark theme, set by the theme service
+   .sidebar--dark              -> the dark navy rail shown in the collapsed
+                                  screens, available in BOTH themes
+
+   Never hard-code a hex value in a component stylesheet. If a shade is
+   missing, add it here.
+   =========================================================================== */
+
+:root {
+  /* -----------------------------------------------------------------------
+     Brand / primary
+     The blue of the active nav pill, primary buttons and the "This Year"
+     chart line. (eyeballed)
+     -------------------------------------------------------------------- */
+  --erp-primary-50:  #eff6ff;
+  --erp-primary-100: #dbeafe;
+  --erp-primary-200: #bfdbfe;
+  --erp-primary-300: #93c5fd;
+  --erp-primary-400: #60a5fa;
+  --erp-primary-500: #3b82f6;
+  --erp-primary-600: #2563eb;  /* buttons, active nav pill */
+  --erp-primary-700: #1d4ed8;  /* hover */
+  --erp-primary-800: #1e40af;
+  --erp-primary-900: #1e3a8a;
+
+  /*
+    Two accent tokens, not one. --erp-primary is an accent SURFACE that carries
+    white text (button, active nav pill). --erp-primary-text is the accent used
+    AS text on a normal surface (links, icon buttons). They diverge in dark mode:
+    white on #3b82f6 is only 3.68:1, while #3b82f6 as link text on the dark
+    surface is a comfortable 4.63:1. One token cannot serve both jobs.
+  */
+  --erp-primary:          var(--erp-primary-600);  /* white text -> 5.17:1 */
+  --erp-primary-hover:    var(--erp-primary-700);
+  --erp-primary-contrast: #ffffff;
+  --erp-primary-text:     var(--erp-primary-600);  /* on white -> 5.17:1 */
+
+  /* -----------------------------------------------------------------------
+     Semantic colours
+     Success doubles as the "Active" status pill and the Total Purchase card.
+     Danger doubles as the delete action, the "Inactive" pill, and any
+     negative delta ("-3.6% from last month").
+     -------------------------------------------------------------------- */
+  --erp-success-50:  #ecfdf5;
+  --erp-success-100: #d1fae5;
+  --erp-success-500: #10b981;
+  --erp-success-600: #059669;
+  --erp-success-700: #047857;
+  --erp-success-800: #065f46;
+  --erp-success:     var(--erp-success-500);
+
+  --erp-danger-50:   #fef2f2;
+  --erp-danger-100:  #fee2e2;
+  --erp-danger-500:  #ef4444;
+  --erp-danger-600:  #dc2626;
+  --erp-danger-700:  #b91c1c;
+  --erp-danger:      var(--erp-danger-500);
+
+  /*
+    Semantic TEXT colours, distinct from the semantic surfaces above.
+    #10b981 is a fine chip background and an illegible label: 2.5:1 on white.
+    These are the shades measured to clear AA - see build/probes/contrast-check.ps1.
+  */
+  --erp-success-text: var(--erp-success-700);  /* on white -> 5.48:1 */
+  --erp-danger-text:  var(--erp-danger-600);   /* on white -> 4.83:1 */
+  --erp-warning-text: #b45309;                 /* amber-700, on white -> 4.66:1 */
+
+  /* Status pills: "Active" / "Inactive" in every data table. */
+  --erp-pill-success-bg: var(--erp-success-100);
+  --erp-pill-success-fg: var(--erp-success-800);  /* 6.78:1 */
+  --erp-pill-danger-bg:  var(--erp-danger-100);
+  --erp-pill-danger-fg:  var(--erp-danger-700);   /* 5.30:1 */
+  --erp-pill-warning-bg: var(--erp-warning-100);
+  --erp-pill-warning-fg: #92400e;                 /* amber-800 */
+  --erp-pill-neutral-bg: var(--erp-neutral-100);
+  --erp-pill-neutral-fg: var(--erp-neutral-700);
+
+  --erp-warning-50:  #fffbeb;
+  --erp-warning-100: #fef3c7;
+  --erp-warning-500: #f59e0b;
+  --erp-warning-600: #d97706;
+  --erp-warning:     var(--erp-warning-500);
+
+  --erp-info-50:     #eef2ff;
+  --erp-info-100:    #e0e7ff;
+  --erp-info-500:    #6366f1;
+  --erp-info:        var(--erp-info-500);
+
+  /* -----------------------------------------------------------------------
+     Neutrals / surfaces
+     --erp-bg is the page wash behind the cards; --erp-surface is the cards
+     themselves. The gap between them is what makes the cards read as raised
+     without a heavy shadow.
+     -------------------------------------------------------------------- */
+  --erp-neutral-50:  #f8fafc;
+  --erp-neutral-100: #f1f5f9;
+  --erp-neutral-200: #e2e8f0;
+  --erp-neutral-300: #cbd5e1;
+  --erp-neutral-400: #94a3b8;
+  --erp-neutral-500: #64748b;
+  --erp-neutral-600: #475569;
+  --erp-neutral-700: #334155;
+  --erp-neutral-800: #1e293b;
+  --erp-neutral-900: #0f172a;
+
+  --erp-bg:              #f5f7fa;
+  --erp-surface:         #ffffff;
+  --erp-surface-raised:  #ffffff;
+  --erp-surface-sunken:  var(--erp-neutral-50);
+  --erp-border:          var(--erp-neutral-200);
+  --erp-border-strong:   var(--erp-neutral-300);
+
+  /*
+    Three tiers of text, all clearing AA on --erp-surface. neutral-400 was the
+    obvious choice for "subtle" and manages 2.56:1 - unreadable. Everything
+    shifted one step darker; the hierarchy survives, the legibility arrives.
+  */
+  --erp-text:            var(--erp-neutral-900);  /* 17.85:1 */
+  --erp-text-muted:      var(--erp-neutral-600);  /*  7.58:1 */
+  --erp-text-subtle:     var(--erp-neutral-500);  /*  4.76:1 */
+  --erp-text-inverse:    #ffffff;
+
+  /* neutral-400 survives only where WCAG asks for 3:1, never for text:
+     disabled controls, decorative separators, chart axis ticks. */
+  --erp-text-disabled:   var(--erp-neutral-400);
+
+  /* -----------------------------------------------------------------------
+     KPI card tints
+     Each stat card pairs a pale background with a saturated icon tile of the
+     same hue. Kept as explicit pairs so a card is styled by ONE modifier
+     class (.kpi--sales) rather than four ad-hoc declarations.
+     -------------------------------------------------------------------- */
+  --erp-kpi-sales-bg:       var(--erp-info-50);
+  --erp-kpi-sales-icon:     var(--erp-primary-600);
+
+  --erp-kpi-purchase-bg:    var(--erp-success-50);
+  --erp-kpi-purchase-icon:  var(--erp-success-500);
+
+  --erp-kpi-expense-bg:     var(--erp-danger-50);
+  --erp-kpi-expense-icon:   var(--erp-danger-500);
+
+  --erp-kpi-profit-bg:      var(--erp-warning-50);
+  --erp-kpi-profit-icon:    var(--erp-warning-500);
+
+  /* Soft circular icons on the secondary stat row (Employees, Customers...) */
+  --erp-icon-soft-bg:       var(--erp-primary-50);
+  --erp-icon-soft-fg:       var(--erp-primary-600);
+
+  /* -----------------------------------------------------------------------
+     Sidebar
+     Two skins. The light skin is the expanded dashboard sidebar; the dark
+     skin is the collapsed navy rail. Both exist in light AND dark theme,
+     so they are their own variables rather than aliases of --erp-surface.
+     -------------------------------------------------------------------- */
+  --erp-sidebar-bg:            #ffffff;
+  --erp-sidebar-fg:            var(--erp-neutral-700);  /* 10.35:1 */
+  --erp-sidebar-fg-muted:      var(--erp-neutral-500);  /*  4.76:1 */
+  --erp-sidebar-active-bg:     var(--erp-primary-600);
+  --erp-sidebar-active-fg:     #ffffff;                 /*  5.17:1 on the pill */
+  --erp-sidebar-hover-bg:      var(--erp-primary-50);
+  /* "MAIN" / "MODULES" / "SETTINGS". Small uppercase text is text, and
+     neutral-400 gives it 2.56:1 on white. */
+  --erp-sidebar-section-fg:    var(--erp-neutral-500);  /*  4.76:1 */
+  --erp-sidebar-border:        var(--erp-neutral-200);
+
+  --erp-navbar-bg:             #ffffff;
+  --erp-navbar-fg:             var(--erp-neutral-700);
+  --erp-navbar-border:         var(--erp-neutral-200);
+
+  /* -----------------------------------------------------------------------
+     Charts
+     "This Year" is a solid primary line; "Last Year" is a dashed neutral.
+     The categorical ramp is for pie/donut and multi-series bars. Ordered so
+     that adjacent series stay distinguishable in greyscale and for the most
+     common colour-vision deficiencies.
+     -------------------------------------------------------------------- */
+  --erp-chart-current:   var(--erp-primary-600);
+  --erp-chart-previous:  var(--erp-neutral-300);
+  --erp-chart-grid:      var(--erp-neutral-200);
+  --erp-chart-axis:      var(--erp-neutral-400);
+  --erp-chart-bar:       var(--erp-primary-500);
+
+  --erp-chart-1: #2563eb;
+  --erp-chart-2: #10b981;
+  --erp-chart-3: #f59e0b;
+  --erp-chart-4: #6366f1;
+  --erp-chart-5: #ef4444;
+  --erp-chart-6: #14b8a6;
+
+  /* -----------------------------------------------------------------------
+     Typography
+     Inter is the mockup's face. The stack falls back to the OS UI font
+     rather than a serif, so a missing webfont degrades to something that
+     still looks like an admin console.
+     -------------------------------------------------------------------- */
+  --erp-font-sans: "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --erp-font-mono: "JetBrains Mono", "Cascadia Code", Consolas, "Courier New", monospace;
+
+  /* Tabular figures: without this, a column of ₹ amounts jitters as digits
+     change width, and the decimal points stop lining up. Non-negotiable in
+     a table of money. */
+  --erp-font-numeric: "tnum" 1, "lnum" 1;
+
+  --erp-text-xs:   0.75rem;   /* 12px  breadcrumb, table meta, "Showing 1 to 10" */
+  --erp-text-sm:   0.8125rem; /* 13px  table body, form hints */
+  --erp-text-base: 0.875rem;  /* 14px  body default - admin UIs run small */
+  --erp-text-md:   1rem;      /* 16px  card titles */
+  --erp-text-lg:   1.125rem;  /* 18px  section headings */
+  --erp-text-xl:   1.375rem;  /* 22px  page title */
+  --erp-text-2xl:  1.75rem;   /* 28px  KPI value */
+
+  --erp-weight-normal:   400;
+  --erp-weight-medium:   500;
+  --erp-weight-semibold: 600;
+  --erp-weight-bold:     700;
+
+  --erp-leading-tight:  1.25;
+  --erp-leading-normal: 1.5;
+
+  /* -----------------------------------------------------------------------
+     Spacing - 4px base grid
+     -------------------------------------------------------------------- */
+  --erp-space-1:  0.25rem;   /*  4px */
+  --erp-space-2:  0.5rem;    /*  8px */
+  --erp-space-3:  0.75rem;   /* 12px */
+  --erp-space-4:  1rem;      /* 16px */
+  --erp-space-5:  1.25rem;   /* 20px  gap between cards */
+  --erp-space-6:  1.5rem;    /* 24px  page padding, card padding */
+  --erp-space-8:  2rem;      /* 32px */
+  --erp-space-10: 2.5rem;    /* 40px */
+
+  /* -----------------------------------------------------------------------
+     Radius
+     -------------------------------------------------------------------- */
+  --erp-radius-sm:   6px;
+  --erp-radius-md:   8px;    /* buttons, inputs */
+  --erp-radius-lg:   12px;   /* cards */
+  --erp-radius-xl:   16px;
+  --erp-radius-pill: 9999px; /* status pills, active nav pill */
+
+  /* -----------------------------------------------------------------------
+     Elevation
+     Deliberately shallow. The card/page contrast does the lifting; heavy
+     shadows on a dense data screen read as noise.
+     -------------------------------------------------------------------- */
+  --erp-shadow-xs: 0 1px 2px 0 rgb(15 23 42 / 0.04);
+  --erp-shadow-sm: 0 1px 3px 0 rgb(15 23 42 / 0.06), 0 1px 2px -1px rgb(15 23 42 / 0.04);
+  --erp-shadow-md: 0 4px 6px -1px rgb(15 23 42 / 0.07), 0 2px 4px -2px rgb(15 23 42 / 0.05);
+  --erp-shadow-lg: 0 10px 15px -3px rgb(15 23 42 / 0.08), 0 4px 6px -4px rgb(15 23 42 / 0.05);
+  --erp-shadow-dropdown: 0 12px 24px -6px rgb(15 23 42 / 0.12);
+
+  /* -----------------------------------------------------------------------
+     Layout metrics
+     -------------------------------------------------------------------- */
+  --erp-sidebar-width:           260px;
+  --erp-sidebar-width-collapsed: 72px;
+  --erp-navbar-height:           64px;
+  --erp-content-max-width:       1600px;
+
+  /* -----------------------------------------------------------------------
+     Motion
+     Sidebar collapse is the only animation long enough to notice. Everything
+     honours prefers-reduced-motion below.
+     -------------------------------------------------------------------- */
+  --erp-ease:            cubic-bezier(0.4, 0, 0.2, 1);
+  --erp-duration-fast:   120ms;
+  --erp-duration-normal: 200ms;
+  --erp-duration-slow:   280ms;
+
+  --erp-z-dropdown: 1000;
+  --erp-z-sticky:   1020;
+  --erp-z-navbar:   1030;
+  --erp-z-sidebar:  1040;
+  --erp-z-backdrop: 1050;
+  --erp-z-dialog:   1060;
+  --erp-z-toast:    1080;
+}
+
+/* ===========================================================================
+   Dark theme
+   Not an inversion. Surfaces lift as they come forward (bg is darkest, the
+   dialog is lightest), which is how elevation is expressed when shadows
+   stop being visible against a dark ground.
+   =========================================================================== */
+:root[data-theme="dark"] {
+  --erp-bg:             #0b1120;
+  --erp-surface:        #131c2e;
+  --erp-surface-raised: #18233a;
+  --erp-surface-sunken: #0e1626;
+  --erp-border:         #263349;
+  --erp-border-strong:  #35455f;
+
+  --erp-text:           #e2e8f0;  /* 13.81:1 on surface */
+  --erp-text-muted:     #94a3b8;  /*  6.64:1 */
+  --erp-text-subtle:    #7d8ba0;  /*  4.62:1 - #64748b is only 3.32:1 here */
+  --erp-text-inverse:   #0f172a;
+  --erp-text-disabled:  #556274;
+
+  /*
+    The instinct is to lift the accent for dark mode. Measured, that is wrong
+    for the button: white on primary-500 is 3.68:1 and fails. Hold the button
+    surface at primary-600 (white -> 5.17:1) and lift only the TEXT accent,
+    where primary-400 gives 6.70:1 against the surface.
+  */
+  --erp-primary:        var(--erp-primary-600);
+  --erp-primary-hover:  var(--erp-primary-500);
+  --erp-primary-text:   var(--erp-primary-400);
+
+  --erp-success-text:   #34d399;
+  --erp-danger-text:    #f87171;
+  --erp-warning-text:   #fbbf24;
+
+  /* Solid pill washes, not alpha over an unknown surface - an alpha fill makes
+     the resulting contrast depend on whatever is behind it, which is exactly
+     what you cannot verify. */
+  --erp-pill-success-bg: #132a24;
+  --erp-pill-success-fg: #34d399;  /* 7.89:1 */
+  --erp-pill-danger-bg:  #2a1618;
+  --erp-pill-danger-fg:  #f87171;  /* 6.19:1 */
+  --erp-pill-warning-bg: #2b2113;
+  --erp-pill-warning-fg: #fbbf24;
+  --erp-pill-neutral-bg: #1e293b;
+  --erp-pill-neutral-fg: #cbd5e1;
+
+  /* Tints become low-alpha washes; the pale #eff6ff of light mode would glare. */
+  --erp-kpi-sales-bg:     rgb(59 130 246 / 0.12);
+  --erp-kpi-purchase-bg:  rgb(16 185 129 / 0.12);
+  --erp-kpi-expense-bg:   rgb(239 68 68 / 0.12);
+  --erp-kpi-profit-bg:    rgb(245 158 11 / 0.12);
+  --erp-icon-soft-bg:     rgb(59 130 246 / 0.14);
+  --erp-icon-soft-fg:     var(--erp-primary-400);
+
+  --erp-sidebar-bg:         #0e1626;
+  --erp-sidebar-fg:         #cbd5e1;
+  --erp-sidebar-fg-muted:   #94a3b8;
+  --erp-sidebar-hover-bg:   rgb(59 130 246 / 0.12);
+  --erp-sidebar-active-bg:  var(--erp-primary-600);  /* white -> 5.17:1 */
+  --erp-sidebar-active-fg:  #ffffff;
+  --erp-sidebar-section-fg: #94a3b8;                 /* 6.96:1 */
+  --erp-sidebar-border:     #1e293b;
+
+  --erp-navbar-bg:      #131c2e;
+  --erp-navbar-fg:      #cbd5e1;
+  --erp-navbar-border:  #263349;
+
+  --erp-chart-previous: #475569;
+  --erp-chart-grid:     #263349;
+  --erp-chart-axis:     #64748b;
+
+  /* Shadows barely register on dark; deepen them rather than delete them,
+     so dropdowns still separate from the surface beneath. */
+  --erp-shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.4);
+  --erp-shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.45);
+  --erp-shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.5);
+  --erp-shadow-dropdown: 0 12px 24px -6px rgb(0 0 0 / 0.6);
+}
+
+/* ===========================================================================
+   Dark sidebar skin
+   The collapsed navy rail from the Employees / Products / Leave screens.
+   Applied as a modifier so it can be used while the rest of the app is in
+   light theme - which is exactly what the mockup shows.
+   =========================================================================== */
+.sidebar--dark {
+  --erp-sidebar-bg:         #0f172a;
+  --erp-sidebar-fg:         #cbd5e1;                 /* 12.02:1 */
+  --erp-sidebar-fg-muted:   #94a3b8;                 /*  6.96:1 */
+  --erp-sidebar-hover-bg:   rgb(255 255 255 / 0.06);
+  --erp-sidebar-active-bg:  var(--erp-primary-600);
+  --erp-sidebar-active-fg:  #ffffff;
+  --erp-sidebar-section-fg: #94a3b8;                 /* #475569 was 2.36:1 */
+  --erp-sidebar-border:     #1e293b;
+}
+
+/* ===========================================================================
+   Currency and figures
+   ₹25,60,000 is Indian digit grouping (2,2,3), not 2,560,000. The grouping
+   comes from the en-IN locale at format time; this class only guarantees the
+   glyphs are monospaced so decimal points align down a column.
+   =========================================================================== */
+.erp-numeric,
+.erp-currency,
+td.mat-column-amount,
+td.mat-column-price,
+td.mat-column-total {
+  font-feature-settings: var(--erp-font-numeric);
+  font-variant-numeric: tabular-nums lining-nums;
+  text-align: right;
+}
+
+/*
+  The "+12.5% from last month" line. Colour alone must never be the only signal -
+  a red-green colour-blind user sees two identical greys - so the component also
+  renders an arrow glyph and an aria-label ("increased 12.5 percent").
+*/
+.erp-delta--up   { color: var(--erp-success-text); }
+.erp-delta--down { color: var(--erp-danger-text); }
+
+/* Status pills: "Active" / "Inactive" / "Pending" in every data table. */
+.erp-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--erp-space-1);
+  padding: 2px var(--erp-space-2);
+  border-radius: var(--erp-radius-pill);
+  font-size: var(--erp-text-xs);
+  font-weight: var(--erp-weight-medium);
+  line-height: var(--erp-leading-tight);
+  white-space: nowrap;
+}
+.erp-status-pill--success { background: var(--erp-pill-success-bg); color: var(--erp-pill-success-fg); }
+.erp-status-pill--danger  { background: var(--erp-pill-danger-bg);  color: var(--erp-pill-danger-fg); }
+.erp-status-pill--warning { background: var(--erp-pill-warning-bg); color: var(--erp-pill-warning-fg); }
+.erp-status-pill--neutral { background: var(--erp-pill-neutral-bg); color: var(--erp-pill-neutral-fg); }
+
+/* ===========================================================================
+   Accessibility
+   =========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --erp-duration-fast:   0ms;
+    --erp-duration-normal: 0ms;
+    --erp-duration-slow:   0ms;
+  }
+}
+
+/* Visible focus everywhere. Admin users live on the keyboard; an invisible
+   focus ring in a 12-field invoice form is a daily tax on them. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--erp-primary-500);
+  outline-offset: 2px;
+  border-radius: var(--erp-radius-sm);
+}
+
+@media (forced-colors: active) {
+  .erp-status-pill,
+  .erp-kpi-card {
+    border: 1px solid CanvasText;
+  }
+}
