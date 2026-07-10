@@ -1,11 +1,32 @@
 <!doctype html>
-<html lang="en">
+<!--
+  data-theme is what every token in tokens.css resolves against. It is set to "light" here as a
+  pre-paint default and rewritten by ThemeService on boot, from localStorage or from
+  prefers-color-scheme. Putting it on <html> rather than <body> means the page background is
+  already correct before the first paint - otherwise a dark-mode user sees a white flash on
+  every reload.
+-->
+<html lang="en-IN" data-theme="light">
 <head>
   <meta charset="utf-8">
-  <title>SmarterpWeb</title>
+  <title>SmartERP</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="SmartERP administration console">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
+
+  <!--
+    Runtime configuration, written by docker-entrypoint.sh on every container start, and
+    loaded BEFORE the Angular bundle so window.__SMARTERP_CONFIG__ exists when the app reads
+    it. Not fingerprinted, never cached - see nginx.conf.
+
+    This is what lets one image be promoted dev -> staging -> production: the API base URL is
+    not compiled into main-*.js, so the artefact you tested is the artefact you ship. Under
+    `ng serve` the file does not exist, the <script> 404s harmlessly, and appConfig falls back
+    to the dev proxy.
+  -->
+  <script src="assets/config.js"></script>
 </head>
 <body>
   <app-root></app-root>

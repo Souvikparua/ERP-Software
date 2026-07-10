@@ -1,4 +1,5 @@
 using SmartERP.Common.Entities;
+using SmartERP.Common.Guids;
 using SmartERP.Identity.Domain.Events;
 
 namespace SmartERP.Identity.Domain.Entities;
@@ -29,7 +30,7 @@ public sealed class User : AuditableEntity
     /// <summary>EF Core materialisation constructor. Do not call.</summary>
     private User() { }
 
-    private User(string userName, string email, string fullName, string passwordHash)
+    private User(Guid id, string userName, string email, string fullName, string passwordHash) : base(id)
     {
         UserName = userName;
         Email = email;
@@ -100,14 +101,48 @@ public sealed class User : AuditableEntity
         string email,
         string fullName,
         string passwordHash,
+        Guid? employeeId = null) =>
+        CreateWithId(SequentialGuid.NewGuid(), userName, email, fullName, passwordHash, employeeId);
+
+    /// <summary>
+    /// Creates a user with a caller-supplied, deterministic id. For the seeder only.
+    /// </summary>
+    /// <remarks>
+    /// Seed rows must have identical ids in every environment, or a <c>UserRole</c> row exported from
+    /// staging means nothing in production and a bug report quoting an id cannot be looked up. The
+    /// alternative - reflecting over the protected <c>Id</c> setter - fails at runtime and hides the
+    /// intent. See <see cref="Role.Seed"/> for the same reasoning.
+    /// </remarks>
+    public static User Seed(
+        Guid id,
+        string userName,
+        string email,
+        string fullName,
+        string passwordHash,
         Guid? employeeId = null)
+    {
+        if (id == Guid.Empty)
+        {
+            throw new ArgumentException("Seeded user id must be deterministic and non-empty.", nameof(id));
+        }
+
+        return CreateWithId(id, userName, email, fullName, passwordHash, employeeId);
+    }
+
+    private static User CreateWithId(
+        Guid id,
+        string userName,
+        string email,
+        string fullName,
+        string passwordHash,
+        Guid? employeeId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(userName);
         ArgumentException.ThrowIfNullOrWhiteSpace(email);
         ArgumentException.ThrowIfNullOrWhiteSpace(fullName);
         ArgumentException.ThrowIfNullOrWhiteSpace(passwordHash);
 
-        var user = new User(userName.Trim(), email.Trim().ToLowerInvariant(), fullName.Trim(), passwordHash)
+        var user = new User(id, userName.Trim(), email.Trim().ToLowerInvariant(), fullName.Trim(), passwordHash)
         {
             EmployeeId = employeeId
         };

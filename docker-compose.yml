@@ -1,0 +1,190 @@
+# =============================================================================
+# SmartERP - local development stack
+#
+#   cp .env.example .env      (then edit the passwords)
+#   docker compose up --build
+#
+#   Gateway   http://localhost:5000
+#   Identity  http://localhost:5001/swagger
+#   Web       http://localhost:8080
+#   RabbitMQ  http://localhost:15672
+#
+# `version:` is deliberately absent - Compose v2 ignores it and warns.
+# =============================================================================
+
+name: smarterp
+
+services:
+
+  # ---------------------------------------------------------------------------
+  # SQL Server. One instance, one database per service.
+  #
+  # The DB-per-service rule is about ownership, not about running seven engines: no
+  # service opens a connection to another's database, and no foreign key crosses a
+  # boundary. Seven mssql containers would cost ~14 GB of RAM to enforce socially what
+  # a connection string already enforces.
+  # ---------------------------------------------------------------------------
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: smarterp-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?set MSSQL_SA_PASSWORD in .env}
+      MSSQL_PID: Developer
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    healthcheck:
+      # sqlcmd, not a TCP port check. The port opens long before the engine finishes
+      # recovering master, and a service that connects in that window gets a login error
+      # that looks exactly like a wrong password.
+      test:
+        [
+          "CMD-SHELL",
+          "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+    restart: unless-stopped
+    networks: [smarterp]
+
+  # ---------------------------------------------------------------------------
+  # RabbitMQ. Carries integration events between services.
+  # ---------------------------------------------------------------------------
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: smarterp-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-smarterp}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
+    ports:
+      - "5672:5672"    # AMQP
+      - "15672:15672"  # management UI
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+    networks: [smarterp]
+
+  # ---------------------------------------------------------------------------
+  # Identity service
+  # ---------------------------------------------------------------------------
+  identity:
+    build:
+      # Context is the repo root: the build needs Directory.Packages.props and
+      # building-blocks/, which live above the Dockerfile.
+      context: .
+      dockerfile: services/identity/SmartERP.Identity.Api/Dockerfile
+    image: smarterp/identity:1.0.0
+    container_name: smarterp-identity
+    depends_on:
+      sqlserver:
+        # Not `service_started`. The container starts in two seconds and cannot accept a
+        # login for another thirty; identity would migrate against nothing and crash-loop.
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: 8080
+
+      # Double underscore is .NET's separator for a nested configuration key:
+      # ConnectionStrings__IdentityDb  ->  ConnectionStrings:IdentityDb
+      ConnectionStrings__IdentityDb: "Server=sqlserver,1433;Database=SmartERP_Identity;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=true;Encrypt=true;Connect Timeout=30"
+
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?set JWT_SIGNING_KEY in .env}
+      Jwt__Issuer: SmartERP.Identity
+      Jwt__Audience: SmartERP.Client
+      Jwt__AccessTokenMinutes: 15
+      Jwt__RefreshTokenDays: 7
+
+      EventBus__Transport: RabbitMq
+      EventBus__Host: rabbitmq
+      EventBus__Port: 5672
+      EventBus__Username: ${RABBITMQ_USER:-smarterp}
+      EventBus__Password: ${RABBITMQ_PASSWORD}
+      EventBus__Enabled: "true"
+
+      # Honoured only because ASPNETCORE_ENVIRONMENT is Development. IdentityDbSeeder
+      # refuses to create demo logins in any other environment.
+      Seed__SeedDemoUsers: "true"
+      Seed__DemoPassword: ${SEED_DEMO_PASSWORD:?set SEED_DEMO_PASSWORD in .env}
+
+      Cors__AllowedOrigins__0: "http://localhost:4200"
+      Cors__AllowedOrigins__1: "http://localhost:8080"
+    ports:
+      # Exposed for Swagger and for curl during development. In production only the
+      # gateway would be published, and this port would stay on the internal network.
+      - "5001:8080"
+    volumes:
+      - identity-logs:/app/logs
+    restart: unless-stopped
+    networks: [smarterp]
+
+  # ---------------------------------------------------------------------------
+  # API gateway (YARP). The SPA's only origin.
+  # ---------------------------------------------------------------------------
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/SmartERP.Gateway/Dockerfile
+    image: smarterp/gateway:1.0.0
+    container_name: smarterp-gateway
+    depends_on:
+      identity:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: 8080
+
+      # Byte-identical to Identity's key. The gateway validates the signature of tokens
+      # Identity signed; a different key means every request 401s with no useful message.
+      Jwt__SigningKey: ${JWT_SIGNING_KEY}
+      Jwt__Issuer: SmartERP.Identity
+      Jwt__Audience: SmartERP.Client
+
+      Cors__AllowedOrigins__0: "http://localhost:4200"
+      Cors__AllowedOrigins__1: "http://localhost:8080"
+    ports:
+      - "5000:8080"
+    restart: unless-stopped
+    networks: [smarterp]
+
+  # ---------------------------------------------------------------------------
+  # Angular SPA, served by nginx.
+  # ---------------------------------------------------------------------------
+  web:
+    build:
+      context: .
+      dockerfile: client/smarterp-web/Dockerfile
+    image: smarterp/web:1.0.0
+    container_name: smarterp-web
+    depends_on:
+      gateway:
+        condition: service_healthy
+    environment:
+      # Read by the BROWSER, so it must be an address the browser can reach. `gateway:8080`
+      # resolves inside the Docker network and nowhere else - from the host it is localhost:5000.
+      API_BASE_URL: "http://localhost:5000"
+      ENVIRONMENT_NAME: Development
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    networks: [smarterp]
+
+volumes:
+  sqlserver-data:
+  rabbitmq-data:
+  identity-logs:
+
+networks:
+  smarterp:
+    driver: bridge

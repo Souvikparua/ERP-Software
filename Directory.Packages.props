@@ -47,6 +47,9 @@
     <PackageVersion Include="AspNetCore.HealthChecks.SqlServer" Version="8.0.2" />
     <PackageVersion Include="AspNetCore.HealthChecks.Rabbitmq" Version="8.0.2" />
     <PackageVersion Include="AspNetCore.HealthChecks.UI.Client" Version="8.0.1" />
+    <!-- Supplies AddDbContextCheck<T>(): a readiness probe that actually opens a connection,
+         rather than one that only proves the process is listening. -->
+    <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="8.0.11" />
   </ItemGroup>
 
   <ItemGroup Label="Microsoft.Extensions">
@@ -96,6 +99,7 @@
 
   <ItemGroup Label="Verification probes (build/probes, not shipped)">
     <PackageVersion Include="Microsoft.Data.SqlClient" Version="5.2.2" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="8.0.1" />
   </ItemGroup>
 
   <ItemGroup Label="Testing">

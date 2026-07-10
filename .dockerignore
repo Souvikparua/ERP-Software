@@ -1,0 +1,42 @@
+# Build context hygiene.
+#
+# Without this the daemon uploads node_modules, every bin/ and obj/, and the .git history
+# before the first RUN even starts. On this repo that is the difference between a ~2 MB
+# context and a ~700 MB one, on every single build.
+
+**/bin/
+**/obj/
+**/out/
+**/.vs/
+**/.vscode/
+**/.idea/
+
+**/node_modules/
+client/**/dist/
+client/**/.angular/
+client/**/out-tsc/
+
+.git/
+.gitignore
+.gitattributes
+
+**/*.user
+**/*.suo
+**/TestResults/
+**/logs/
+**/*.log
+
+# Secrets must arrive as environment variables, never baked into an image layer.
+# A layer is readable by anyone who can pull the image, even if a later layer deletes the file.
+.env
+.env.*
+!.env.example
+**/appsettings.Local.json
+**/secrets.json
+**/*.pfx
+**/*.key
+
+docs/
+build/probes/
+*.md
+!README.md

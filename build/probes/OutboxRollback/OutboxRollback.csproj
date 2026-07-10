@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Verification harness, not shipped (not in SmartERP.sln).
+
+    Proves the central claim of the outbox pattern against the REAL SQL Server and RabbitMQ from
+    docker-compose: an integration event published inside a transaction that later rolls back must
+    never reach the broker, and one published inside a transaction that commits always must.
+
+    Requires: docker compose up -d
+    Run:      dotnet run &#45;&#45;project build/probes/OutboxRollback
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>SmartERP.Probes.OutboxRollback</RootNamespace>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\services\identity\SmartERP.Identity.Infrastructure\SmartERP.Identity.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+  </ItemGroup>
+
+</Project>
