@@ -57,10 +57,17 @@ if (-not (Test-Path -LiteralPath (Join-Path $RepoRoot 'SmartERP.sln'))) {
 
 $EnvFile = Join-Path $RepoRoot '.env'
 
-# Names whose value is always a secret. SEED_DEMO_PASSWORD is deliberately absent: the demo
-# logins are meant to be public, are published in docs/RUNNING.md, and IdentityDbSeeder refuses
-# to create those accounts outside Development.
-$SecretNames = @('MSSQL_SA_PASSWORD', 'RABBITMQ_PASSWORD', 'JWT_SIGNING_KEY')
+# Names whose value is always a secret.
+#
+# MSSQL_SA_PASSWORD is retained even though SmartERP no longer uses it: the containerised SQL
+# Server is gone, but the name still appears in git history and in anything a developer copies
+# from an old branch. A scanner that stops recognising a retired secret name is a scanner with
+# a blind spot.
+#
+# SEED_DEMO_PASSWORD is deliberately absent: the demo logins are meant to be public, are
+# published in docs/RUNNING.md, and IdentityDbSeeder refuses to create those accounts outside
+# Development.
+$SecretNames = @('SQLSERVER_PASSWORD', 'MSSQL_SA_PASSWORD', 'RABBITMQ_PASSWORD', 'JWT_SIGNING_KEY')
 
 # Value must be >= 6 chars, contain no quote or whitespace, and not be a CHANGE_ME placeholder.
 $PatternRegex = '(' + ($SecretNames -join '|') + ')=(?!CHANGE_ME)[^''"\s]{6,}'
@@ -118,13 +125,15 @@ if ($SelfTest) {
     # Assembled at runtime. A literal `NAME=value` in this file would trip the scanner on its
     # own commit, and excluding this file from the scan would be a hole, not a fix.
     $eq = '='
+    $db = 'SQLSERVER_PASSWORD'
     $sa = 'MSSQL_SA_PASSWORD'
     $jwt = 'JWT_SIGNING_KEY'
 
     $cases = @(
-        @{ Name = 'leak.env';        Body = "$sa$eq" + 'Ex4mpl3!N0tAR3alPw';          ShouldFlag = $true },
-        @{ Name = 'placeholder.env'; Body = "$sa$eq" + 'CHANGE_ME_strong_sa_password';  ShouldFlag = $false },
-        @{ Name = 'parser.js';       Body = "line.startsWith('$sa$eq')";                ShouldFlag = $false },
+        @{ Name = 'leak.env';        Body = "$db$eq" + 'Ex4mpl3!N0tAR3alPw';          ShouldFlag = $true },
+        @{ Name = 'retired.env';     Body = "$sa$eq" + 'Ex4mpl3!N0tAR3alPw';          ShouldFlag = $true },
+        @{ Name = 'placeholder.env'; Body = "$db$eq" + 'CHANGE_ME_strong_sql_password'; ShouldFlag = $false },
+        @{ Name = 'parser.js';       Body = "line.startsWith('$db$eq')";                ShouldFlag = $false },
         @{ Name = 'jwt.yml';         Body = "$jwt$eq" + 'aG93IG5vdyBicm93biBjb3c=';     ShouldFlag = $true },
         @{ Name = 'compose.yml';     Body = "$jwt" + ': ${' + $jwt + '}';               ShouldFlag = $false }
     )

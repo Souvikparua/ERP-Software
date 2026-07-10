@@ -39,9 +39,43 @@ show what the product will be, and cannot 404.
 | --- | --- | --- |
 | Docker Desktop | 24 | 29.2.1 |
 | Docker Compose | v2 | v5.0.2 |
-| Free RAM | 4 GB | SQL Server alone reserves ~2 GB |
+| **SQL Server** | 2019 | **2022 Express, `DESKTOP-G1CLSFT\SQLEXPRESS`** |
+| Free RAM | 2 GB | no SQL Server container any more |
 
-Nothing else. The .NET SDK and Node are needed only to develop outside containers.
+**There is no SQL Server container.** SmartERP targets your existing instance and the `Erp`
+database. See [ADR-003](adr/ADR-003-single-database-schema-per-service.md).
+
+---
+
+## One-time host setup
+
+A Linux container cannot present a Windows identity, and SQL Server Express ships with TCP/IP
+disabled. Once, from an **elevated** PowerShell:
+
+```powershell
+Start-Process powershell -Verb RunAs -ArgumentList `
+  '-File','build\host\enable-sql-for-docker.ps1','-DbPassword','<a strong password>'
+```
+
+| What it changes | From | To |
+| --- | --- | --- |
+| TCP/IP protocol | off | on |
+| TCP port | dynamic | **1433**, static |
+| Authentication | Windows only | Mixed Mode |
+| Login | — | `smarterp_app`, `db_owner` on **`Erp` only** |
+| Firewall | — | **nothing.** Docker reaches the host over loopback; the script *asserts* SQL is not LAN-reachable rather than opening a port |
+
+`sa` stays disabled. The login is not `sysadmin` and cannot see your other databases.
+
+**It restarts `MSSQL$SQLEXPRESS`**, which drops every connection to every database on the
+instance. Close SSMS first. Nothing is lost — it is a restart, not a reset.
+
+The original registry values are saved once to `build/host/sql-config-backup.json` and never
+re-captured, so re-running the script cannot destroy the record. To undo everything:
+
+```powershell
+Start-Process powershell -Verb RunAs -ArgumentList '-File','build\host\rollback-sql-for-docker.ps1'
+```
 
 ---
 
@@ -53,6 +87,7 @@ cp .env.example .env
 
 Then **edit `.env`**. `docker-compose.yml` uses `${VAR:?message}` for every secret, so a missing
 value stops the stack with a named error rather than starting a service with an empty signing key.
+`SQLSERVER_PASSWORD` must match the `-DbPassword` you gave the script above.
 
 Generate a real JWT key — it must be at least 32 bytes or `JwtOptions.Validate` refuses to boot:
 
@@ -70,7 +105,8 @@ Then:
 docker compose up --build
 ```
 
-First run takes a few minutes: it pulls SQL Server (~1.5 GB), restores NuGet, and runs `npm ci`.
+Identity applies its EF migrations on startup (Development only) and creates the `auth` schema
+inside `Erp`. It touches nothing outside that schema.
 
 | | URL |
 | --- | --- |
@@ -155,18 +191,34 @@ Both the attacker and the real user must sign in again. Annoying once; catastrop
 
 ## Things that will bite you
 
-**SQL Server refuses to start.** Its password policy is ≥ 8 characters with three of {upper, lower,
-digit, symbol}, and it reports a violation as a generic startup failure. Check
-`docker compose logs sqlserver`.
+**`identity` cannot reach SQL Server.** Three usual causes, in order of likelihood:
 
-**`depends_on` is not enough on its own.** SQL Server opens port 1433 seconds before it can accept a
-login. Compose therefore waits on `condition: service_healthy`, and the healthcheck runs an actual
-`sqlcmd -Q 'SELECT 1'` rather than a port probe. A TCP check would let Identity connect during
-recovery and get a login error indistinguishable from a wrong password.
+1. `enable-sql-for-docker.ps1` was never run, so TCP/IP is off. From the host,
+   `sqlcmd -S tcp:localhost,1433 -U smarterp_app -P <pw> -d Erp -C` proves it either way.
+2. `SQLSERVER_HOST` is `localhost` instead of `host.docker.internal`. Inside a container,
+   `localhost` is the container.
+3. The password contains a `;` or `=`. Either terminates a connection-string keyword, and the
+   error you get names the wrong thing entirely.
+
+**`Login failed for user 'smarterp_app'`, and the password is right.** Mixed Mode was enabled but
+`MSSQL$SQLEXPRESS` was never restarted. `LoginMode` is read once at service start.
 
 **The gateway 401s everything.** `JWT_SIGNING_KEY` must be byte-identical in the `identity` and
 `gateway` services. Compose passes the same `${JWT_SIGNING_KEY}` to both; if you override one by
 hand, tokens signed by Identity fail validation at the edge with no useful message.
+
+**`docker compose down -v` no longer wipes the database.** The data lives on your SQL Server, not
+in a container volume. `-v` now only drops RabbitMQ's queues and the log volume. To reset the
+application data:
+
+```sql
+-- from sqlcmd / SSMS, against Erp
+DROP TABLE auth.UserRoles, auth.RefreshTokens, auth.UserPreferences, auth.Users, auth.Roles,
+           auth.InboxState, auth.OutboxMessage, auth.OutboxState, auth.__EFMigrationsHistory;
+DROP SCHEMA auth;
+```
+
+Then `docker compose up` re-migrates and re-seeds.
 
 **Alpine and Indian currency.** The runtime images `apk add icu-libs` and set
 `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false`. Without ICU, `en-IN` silently falls back to invariant
@@ -174,6 +226,39 @@ culture and `₹25,60,000` renders as `₹2,560,000` — wrong, and wrong quietl
 
 **`API_BASE_URL` is read by the browser, not the container.** It is `http://localhost:5000`, not
 `http://gateway:8080`. The latter resolves inside the Docker network and nowhere else.
+
+**`SELECT * FROM identity.Users` fails.** There is no `identity` schema — it is `auth`. `IDENTITY`
+is a reserved T-SQL keyword, so a schema by that name needs bracketing in every hand-written query
+and produces `Incorrect syntax near the keyword 'identity'` when you forget.
+
+**`sqlcmd` reports success on a broken query.** It exits `0` on a T-SQL syntax error unless you
+pass `-b`. And DML against `auth.Users` fails with the baffling `Msg 1934` unless you pass `-I`
+(`QUOTED_IDENTIFIER ON`), because the table carries filtered indexes.
+
+---
+
+## Database layout
+
+One database, `Erp`, one schema per bounded context. Each service keeps its own `DbContext`, its
+own migrations-history table, and its own outbox — all inside its own schema, so a domain write and
+its integration event still commit in one local transaction.
+
+```
+Erp
+ ├── auth.Users, auth.Roles, auth.RefreshTokens, auth.UserPreferences
+ ├── auth.OutboxMessage, auth.OutboxState, auth.InboxState
+ ├── auth.__EFMigrationsHistory
+ └── hr.*, inventory.*, sales.*   (as those services land)
+```
+
+The connection-string **key** stays service-scoped — `ConnectionStrings:IdentityDb`, not
+`:ErpDb` — even though every service currently points at the same database. Splitting Identity
+back out into `SmartERP_Identity` later is then a change of value, not a change of code.
+
+This reverses the original database-per-service decision. What it costs, and why it was accepted,
+is recorded in [ADR-003](adr/ADR-003-single-database-schema-per-service.md). The short version:
+**nothing now prevents a cross-schema join or foreign key**, and the first one written makes the
+services undeployable apart.
 
 ---
 
@@ -187,7 +272,15 @@ script as a separate step before the new version rolls out:
 dotnet ef migrations script --idempotent \
   --project    services/identity/SmartERP.Identity.Infrastructure \
   --startup-project services/identity/SmartERP.Identity.Api \
-  --output     database/SmartERP_Identity.sql
+  --output     database/Erp_auth_schema.sql
+```
+
+Design-time commands need a connection string. From the host, Windows auth is simplest:
+
+```powershell
+$env:ConnectionStrings__IdentityDb = 'Server=DESKTOP-G1CLSFT\SQLEXPRESS;Database=Erp;Integrated Security=true;TrustServerCertificate=true'
+$env:Jwt__SigningKey = 'design-time-only-key-at-least-32-bytes-long-000000'
+$env:EventBus__Enabled = 'false'
 ```
 
 ---
@@ -195,8 +288,10 @@ dotnet ef migrations script --idempotent \
 ## Reset
 
 ```bash
-docker compose down -v     # -v also drops the SQL and RabbitMQ volumes
+docker compose down -v     # drops RabbitMQ queues and logs. NOT the database.
 docker compose up --build
 ```
 
-Without `-v` the database survives, and the seeder is idempotent, so restarts are cheap.
+Your data lives on your SQL Server now, so `-v` cannot destroy it. The seeder is idempotent, so
+restarts are cheap. To wipe the application data, drop the `auth` schema — see *Things that will
+bite you*.

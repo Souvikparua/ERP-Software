@@ -41,6 +41,12 @@ coverage*.info
 *.coveragexml
 TestResults/
 
+## ----- Machine state, not source -----
+# Written by build/host/enable-sql-for-docker.ps1 and holds THIS machine's original
+# registry values. Committing it means another developer's rollback would restore
+# someone else's settings onto their instance.
+build/host/sql-config-backup.json
+
 ## ----- Secrets: never commit these -----
 appsettings.Local.json
 appsettings.*.Local.json

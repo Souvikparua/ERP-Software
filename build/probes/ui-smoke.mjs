@@ -16,7 +16,7 @@
  *   node build/probes/ui-smoke.mjs
  */
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -54,6 +54,10 @@ const check = (ok, label, detail = '') => {
   if (!ok) failures++;
 };
 
+/** The developer's own SQL Server. There is no SQL Server container. */
+const SQL_INSTANCE = 'DESKTOP-G1CLSFT\\SQLEXPRESS';
+const SQL_DATABASE = 'Erp';
+
 /**
  * Clears account lockouts before the run.
  *
@@ -62,37 +66,23 @@ const check = (ok, label, detail = '') => {
  * "timed out waiting for employee reaches the dashboard" - a failure message that says nothing
  * about the actual cause. The two probes share database state; each resets what it depends on.
  *
+ * Runs on the host with Windows authentication, so no credential is read from .env.
+ *
  * The sqlcmd flags are not decoration:
  *   -b  otherwise sqlcmd exits 0 on a T-SQL error and a broken reset reports success
  *   -I  QUOTED_IDENTIFIER ON, required for DML on a table with a filtered index. auth.Users has three.
  */
 function resetLockouts() {
-  const envPath = join(REPO_ROOT, '.env');
-  if (!existsSync(envPath)) {
-    console.log('         [warn] .env not found; skipping lockout reset');
-    return;
-  }
-
-  const saPassword = readFileSync(envPath, 'utf8')
-    .split(/\r?\n/)
-    .find((line) => line.startsWith('MSSQL_SA_PASSWORD='))
-    ?.slice('MSSQL_SA_PASSWORD='.length);
-
-  if (!saPassword) {
-    console.log('         [warn] MSSQL_SA_PASSWORD missing from .env; skipping lockout reset');
-    return;
-  }
-
   try {
-    execFileSync('docker', [
-      'exec', 'smarterp-sqlserver', '/opt/mssql-tools18/bin/sqlcmd',
-      '-S', 'localhost', '-U', 'sa', '-P', saPassword, '-C', '-b', '-I',
-      '-d', 'SmartERP_Identity',
+    execFileSync('sqlcmd', [
+      '-S', SQL_INSTANCE, '-E', '-C', '-b', '-I',
+      '-d', SQL_DATABASE,
       '-Q', 'UPDATE auth.Users SET FailedLoginAttempts = 0, LockoutEndsAtUtc = NULL;',
     ], { stdio: 'pipe' });
     console.log('         account lockouts cleared');
   } catch (error) {
-    console.log(`  [FAIL] could not clear lockouts: ${error.stderr?.toString().trim() ?? error.message}`);
+    const detail = error.stdout?.toString().trim() || error.stderr?.toString().trim() || error.message;
+    console.log(`  [FAIL] could not clear lockouts: ${detail}`);
     failures++;
   }
 }
@@ -213,22 +203,32 @@ async function attemptSignIn(ws, sessionId, userName) {
  * bucket to prove it works, so running the two probes back to back leaves this one throttled. The
  * limiter is a fixed window, so waiting it out is the whole remedy.
  *
+ * Retries TWICE, not once. A single retry is not enough: the retry consumes a permit itself, and
+ * if the window boundary falls unluckily it is throttled again - which threw an unhandled error
+ * and produced no test summary at all, so the run looked like a crash rather than a wait.
+ *
  * Do NOT "fix" this by raising the limit. It is the only thing standing between an attacker and a
  * password spray across every account, which per-account lockout cannot stop.
  */
 async function signIn(ws, sessionId, userName) {
-  let attempt = await attemptSignIn(ws, sessionId, userName);
-  if (attempt.ok) return;
+  const maxThrottleRetries = 2;
 
-  if (/too many/i.test(attempt.error)) {
-    wasThrottled = true;
-    console.log(`         throttled by the gateway ("${attempt.error}") - waiting out the window`);
-    await sleep(62_000);
-    attempt = await attemptSignIn(ws, sessionId, userName);
+  for (let attemptNumber = 0; ; attemptNumber++) {
+    const attempt = await attemptSignIn(ws, sessionId, userName);
     if (attempt.ok) return;
-  }
 
-  throw new Error(`sign-in as ${userName} was refused: ${attempt.error}`);
+    const throttled = /too many/i.test(attempt.error);
+    if (!throttled || attemptNumber >= maxThrottleRetries) {
+      throw new Error(`sign-in as ${userName} was refused: ${attempt.error}`);
+    }
+
+    wasThrottled = true;
+    console.log(
+      `         throttled by the gateway ("${attempt.error}") - waiting out the window ` +
+      `(${attemptNumber + 1}/${maxThrottleRetries})`,
+    );
+    await sleep(62_000);
+  }
 }
 
 // ---------------------------------------------------------------------------- main

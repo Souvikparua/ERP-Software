@@ -27,8 +27,15 @@ using SmartERP.Identity.Infrastructure.Persistence;
 
 var env = LoadDotEnv(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "..", ".env"));
 
-var saPassword = env.GetValueOrDefault("MSSQL_SA_PASSWORD")
-    ?? throw new InvalidOperationException("MSSQL_SA_PASSWORD missing from .env");
+// The probe runs on the HOST, so it reaches SQL Server at localhost - not at
+// host.docker.internal, which only resolves inside a container.
+var sqlPort = env.GetValueOrDefault("SQLSERVER_PORT", "1433");
+var sqlDatabase = env.GetValueOrDefault("SQLSERVER_DB", "Erp");
+var sqlUser = env.GetValueOrDefault("SQLSERVER_USER")
+    ?? throw new InvalidOperationException("SQLSERVER_USER missing from .env");
+var sqlPassword = env.GetValueOrDefault("SQLSERVER_PASSWORD")
+    ?? throw new InvalidOperationException("SQLSERVER_PASSWORD missing from .env");
+
 var rabbitUser = env.GetValueOrDefault("RABBITMQ_USER", "smarterp");
 var rabbitPassword = env.GetValueOrDefault("RABBITMQ_PASSWORD")
     ?? throw new InvalidOperationException("RABBITMQ_PASSWORD missing from .env");
@@ -36,7 +43,7 @@ var rabbitPassword = env.GetValueOrDefault("RABBITMQ_PASSWORD")
 var settings = new Dictionary<string, string?>
 {
     ["ConnectionStrings:IdentityDb"] =
-        $"Server=localhost,1433;Database=SmartERP_Identity;User Id=sa;Password={saPassword};TrustServerCertificate=true;Encrypt=true",
+        $"Server=localhost,{sqlPort};Database={sqlDatabase};User Id={sqlUser};Password={sqlPassword};TrustServerCertificate=true;Encrypt=true",
     ["EventBus:Transport"] = "RabbitMq",
     ["EventBus:Host"] = "localhost",
     ["EventBus:Port"] = "5672",

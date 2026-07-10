@@ -17,6 +17,12 @@ $ErrorActionPreference = 'Continue'
 $Identity = 'http://localhost:5001'
 $Gateway = 'http://localhost:5000'
 $Password = 'SmartERP@2026'
+
+# The developer's own instance. The probe runs on the host, so Windows auth works and no
+# credential is read from .env. Containers reach the same instance via host.docker.internal.
+$SqlInstance = 'DESKTOP-G1CLSFT\SQLEXPRESS'
+$SqlDatabase = 'Erp'
+
 $script:Failures = 0
 
 function Invoke-Api {
@@ -70,25 +76,19 @@ function Login($base, $userName, $password = $Password) {
 function Reset-Lockouts {
     <#
         The probe deliberately triggers lockouts (sections 2 and 8), and a lockout lasts 15 minutes.
-        Without this the SECOND run of the probe fails wholesale on `admin logs in`, which is a
-        confusing way to discover that the tests are not idempotent. Clear the lockout state first.
+        Without this the SECOND run fails wholesale on `admin logs in`, which is a confusing way to
+        discover that the tests are not idempotent. Clear the lockout state first.
 
-        Reads the SA password from .env rather than hard-coding it.
+        Runs against the HOST SQL Server. There is no SQL Server container any more - SmartERP
+        targets the developer's own instance and the `Erp` database. From the host we can use
+        Windows authentication and need no password at all.
     #>
-    $envFile = Join-Path (Split-Path -Parent (Split-Path -Parent $PSCommandPath)) '..\.env'
-    $envFile = [System.IO.Path]::GetFullPath($envFile)
-    if (-not (Test-Path -LiteralPath $envFile)) {
-        Write-Host "  [warn] .env not found at $envFile; skipping lockout reset" -ForegroundColor Yellow
-        return
-    }
-
-    $saPassword = (Get-Content -LiteralPath $envFile |
-        Where-Object { $_ -match '^MSSQL_SA_PASSWORD=' } |
-        ForEach-Object { $_ -replace '^MSSQL_SA_PASSWORD=', '' } | Select-Object -First 1)
-
     $sql = 'UPDATE auth.Users SET FailedLoginAttempts = 0, LockoutEndsAtUtc = NULL;'
 
-    # Two sqlcmd flags that are not optional here:
+    # Three sqlcmd flags that are not optional here:
+    #
+    #   -E  Windows authentication. The probe runs on the host, where the developer is already
+    #       sysadmin; no SQL password needs to leave .env.
     #
     #   -b  Without it sqlcmd exits 0 even on a T-SQL syntax error, so a broken reset reports
     #       success and every later section fails on a lockout nobody cleared. That is exactly
@@ -98,8 +98,7 @@ function Reset-Lockouts {
     #       a table carrying a FILTERED INDEX when it is off. auth.Users has three of them
     #       (UX_Users_UserName, UX_Users_Email, IX_Users_IsDeleted), so the UPDATE fails with
     #       Msg 1934 - an error message that names six unrelated features and not the real cause.
-    $output = docker exec smarterp-sqlserver /opt/mssql-tools18/bin/sqlcmd `
-        -S localhost -U sa -P $saPassword -C -b -I -d SmartERP_Identity -Q $sql 2>&1
+    $output = sqlcmd -S $SqlInstance -E -C -b -I -d $SqlDatabase -Q $sql 2>&1
 
     if ($LASTEXITCODE -eq 0) {
         Write-Host '  lockout state cleared' -ForegroundColor DarkGray

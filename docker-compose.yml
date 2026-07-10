@@ -1,7 +1,7 @@
 # =============================================================================
 # SmartERP - local development stack
 #
-#   cp .env.example .env      (then edit the passwords)
+#   cp .env.example .env      (then fill in every CHANGE_ME)
 #   docker compose up --build
 #
 #   Gateway   http://localhost:5000
@@ -9,47 +9,26 @@
 #   Web       http://localhost:8080
 #   RabbitMQ  http://localhost:15672
 #
+# THERE IS NO SQL SERVER CONTAINER.
+#
+# SmartERP targets the developer's existing SQL Server Express instance and the `Erp`
+# database. Getting a Linux container to reach it required enabling TCP/IP, pinning a
+# static port and turning on Mixed Mode authentication, because a container cannot present
+# a Windows identity. That is a change to the host machine, scripted and reversible:
+#
+#   build/host/enable-sql-for-docker.ps1     (run once, elevated)
+#   build/host/rollback-sql-for-docker.ps1   (undo)
+#
+# Containers reach the host at host.docker.internal, which on Docker Desktop arrives over
+# loopback - SQL Server sees client_net_address 127.0.0.1. No firewall rule is needed and
+# none is created.
+#
 # `version:` is deliberately absent - Compose v2 ignores it and warns.
 # =============================================================================
 
 name: smarterp
 
 services:
-
-  # ---------------------------------------------------------------------------
-  # SQL Server. One instance, one database per service.
-  #
-  # The DB-per-service rule is about ownership, not about running seven engines: no
-  # service opens a connection to another's database, and no foreign key crosses a
-  # boundary. Seven mssql containers would cost ~14 GB of RAM to enforce socially what
-  # a connection string already enforces.
-  # ---------------------------------------------------------------------------
-  sqlserver:
-    image: mcr.microsoft.com/mssql/server:2022-latest
-    container_name: smarterp-sqlserver
-    environment:
-      ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?set MSSQL_SA_PASSWORD in .env}
-      MSSQL_PID: Developer
-    ports:
-      - "1433:1433"
-    volumes:
-      - sqlserver-data:/var/opt/mssql
-    healthcheck:
-      # sqlcmd, not a TCP port check. The port opens long before the engine finishes
-      # recovering master, and a service that connects in that window gets a login error
-      # that looks exactly like a wrong password.
-      test:
-        [
-          "CMD-SHELL",
-          "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1"
-        ]
-      interval: 10s
-      timeout: 5s
-      retries: 20
-      start_period: 40s
-    restart: unless-stopped
-    networks: [smarterp]
 
   # ---------------------------------------------------------------------------
   # RabbitMQ. Carries integration events between services.
@@ -86,19 +65,27 @@ services:
     image: smarterp/identity:1.0.0
     container_name: smarterp-identity
     depends_on:
-      sqlserver:
-        # Not `service_started`. The container starts in two seconds and cannot accept a
-        # login for another thirty; identity would migrate against nothing and crash-loop.
-        condition: service_healthy
       rabbitmq:
         condition: service_healthy
+    # Docker Desktop provides host.docker.internal automatically; on plain Linux it does not.
+    # Declaring it explicitly means the same compose file works on both.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_HTTP_PORTS: 8080
 
       # Double underscore is .NET's separator for a nested configuration key:
       # ConnectionStrings__IdentityDb  ->  ConnectionStrings:IdentityDb
-      ConnectionStrings__IdentityDb: "Server=sqlserver,1433;Database=SmartERP_Identity;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=true;Encrypt=true;Connect Timeout=30"
+      #
+      # The KEY stays service-scoped even though every service now points at the same `Erp`
+      # database with its own schema. Splitting Identity back out into its own database later
+      # is then a change of value, not a change of code.
+      #
+      # Encrypt=true + TrustServerCertificate=true: the connection is encrypted, but SQL Server
+      # Express presents a self-signed certificate that nothing can validate. On loopback this
+      # is the right trade. Across a network it would not be.
+      ConnectionStrings__IdentityDb: "Server=${SQLSERVER_HOST:?set SQLSERVER_HOST in .env},${SQLSERVER_PORT:-1433};Database=${SQLSERVER_DB:?set SQLSERVER_DB in .env};User Id=${SQLSERVER_USER:?set SQLSERVER_USER in .env};Password=${SQLSERVER_PASSWORD:?set SQLSERVER_PASSWORD in .env};TrustServerCertificate=true;Encrypt=true;Connect Timeout=30"
 
       Jwt__SigningKey: ${JWT_SIGNING_KEY:?set JWT_SIGNING_KEY in .env}
       Jwt__Issuer: SmartERP.Identity
@@ -181,7 +168,6 @@ services:
     networks: [smarterp]
 
 volumes:
-  sqlserver-data:
   rabbitmq-data:
   identity-logs:
 
