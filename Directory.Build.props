@@ -1,0 +1,39 @@
+<Project>
+
+  <!--
+    Solution-wide MSBuild defaults. Every project under this folder inherits these,
+    so individual .csproj files stay small and only declare what makes them different.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>12.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!-- Nullable warnings are errors: a NullReferenceException in an invoice total is
+         not something we want to discover in production. -->
+    <WarningsAsErrors>nullable</WarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- CS1591: missing XML comment on a public member. We document controllers and DTOs,
+         not every property, so this one is noise rather than signal. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <Company>SmartERP Systems</Company>
+    <Product>SmartERP</Product>
+    <Authors>SmartERP Engineering</Authors>
+    <Copyright>Copyright © SmartERP Systems 2026</Copyright>
+    <Version>1.0.0</Version>
+    <NeutralLanguage>en-IN</NeutralLanguage>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <Optimize>true</Optimize>
+    <DebugType>portable</DebugType>
+  </PropertyGroup>
+
+</Project>
