@@ -1,0 +1,72 @@
+{
+  "name": "smarterp-web",
+  "version": "1.0.0",
+  "description": "SmartERP administration console. Angular 20 + Angular Material + Bootstrap 5 grid + Chart.js.",
+  "private": true,
+  "engines": {
+    "node": "^20.19.0 || ^22.12.0 || >=24.0.0",
+    "npm": ">=10.0.0"
+  },
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "build": "ng build",
+    "build:prod": "ng build --configuration production",
+    "watch": "ng build --watch --configuration development",
+    "test": "ng test",
+    "test:ci": "ng test --watch=false --browsers=ChromeHeadless --code-coverage",
+    "lint": "ng lint",
+    "audit": "npm audit --audit-level=moderate",
+    "audit:prod": "npm audit --omit=dev --audit-level=low"
+  },
+  "prettier": {
+    "printWidth": 100,
+    "singleQuote": true,
+    "overrides": [
+      {
+        "files": "*.html",
+        "options": {
+          "parser": "angular"
+        }
+      }
+    ]
+  },
+  "//dependencies": [
+    "Angular is pinned to a >=20.3.26 floor, NOT the ^20.3.0 the CLI scaffolds.",
+    "The advisories affecting 20.x are patched at 20.3.25 (GHSA-rgjc hydration,",
+    "GHSA-48r7 formatDate DoS, GHSA-39pv weak cache key) and 20.3.22",
+    "(GHSA-p3vc digitsInfo DoS, GHSA-q6f4 transfer-cache leak).",
+    "A ^20.3.0 range lets a stale lockfile or an offline install resolve to a",
+    "vulnerable patch. The caret still allows forward patches within 20.x.",
+    "Angular 18 and 19 are BOTH dead-ended: every advisory against them lists",
+    "no patched version and never will. See docs/ADR-002-angular-version.md."
+  ],
+  "dependencies": {
+    "@angular/cdk": "^20.2.0",
+    "@angular/common": "^20.3.26",
+    "@angular/compiler": "^20.3.26",
+    "@angular/core": "^20.3.26",
+    "@angular/forms": "^20.3.26",
+    "@angular/material": "^20.2.0",
+    "@angular/platform-browser": "^20.3.26",
+    "@angular/router": "^20.3.26",
+    "bootstrap": "^5.3.3",
+    "chart.js": "^4.4.6",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0",
+    "zone.js": "~0.15.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^20.3.32",
+    "@angular/cli": "^20.3.32",
+    "@angular/compiler-cli": "^20.3.26",
+    "@types/jasmine": "~5.1.0",
+    "jasmine-core": "~5.9.0",
+    "karma": "~6.4.0",
+    "karma-chrome-launcher": "~3.2.0",
+    "karma-coverage": "~2.2.0",
+    "karma-jasmine": "~5.1.0",
+    "karma-jasmine-html-reporter": "~2.1.0",
+    "typescript": "~5.9.2"
+  }
+}
