@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Throwaway verification harness, not part of the shipped solution (it is not in
+    SmartERP.sln). Proves SequentialGuid orders correctly against a real SQL Server
+    rather than against our belief about how uniqueidentifier comparison works.
+
+    Run it with: dotnet run &#45;&#45;project build/probes/GuidOrdering
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>SmartERP.Probes.GuidOrdering</RootNamespace>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\building-blocks\SmartERP.Common\SmartERP.Common.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.SqlClient" />
+  </ItemGroup>
+
+</Project>
