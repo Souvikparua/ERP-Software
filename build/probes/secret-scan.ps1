@@ -129,9 +129,14 @@ if ($SelfTest) {
     $sa = 'MSSQL_SA_PASSWORD'
     $jwt = 'JWT_SIGNING_KEY'
 
+    # The fixture password is obviously fake. An earlier revision used a real (if long-since
+    # rotated) local password here, which meant the repository shipped a genuine credential
+    # string in a test file - the precise thing this script exists to prevent.
+    $fake = 'Ex4mpl3!N0tAR3alPw'
+
     $cases = @(
-        @{ Name = 'leak.env';        Body = "$db$eq" + 'Ex4mpl3!N0tAR3alPw';          ShouldFlag = $true },
-        @{ Name = 'retired.env';     Body = "$sa$eq" + 'Ex4mpl3!N0tAR3alPw';          ShouldFlag = $true },
+        @{ Name = 'leak.env';        Body = "$db$eq" + $fake;                           ShouldFlag = $true },
+        @{ Name = 'retired.env';     Body = "$sa$eq" + $fake;                           ShouldFlag = $true },
         @{ Name = 'placeholder.env'; Body = "$db$eq" + 'CHANGE_ME_strong_sql_password'; ShouldFlag = $false },
         @{ Name = 'parser.js';       Body = "line.startsWith('$db$eq')";                ShouldFlag = $false },
         @{ Name = 'jwt.yml';         Body = "$jwt$eq" + 'aG93IG5vdyBicm93biBjb3c=';     ShouldFlag = $true },

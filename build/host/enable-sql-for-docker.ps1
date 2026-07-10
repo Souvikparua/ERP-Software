@@ -50,7 +50,12 @@ param(
     [Parameter(Mandatory = $true)]
     [string] $DbPassword,
 
-    [string] $Instance = 'DESKTOP-G1CLSFT\SQLEXPRESS',
+    # `.\SQLEXPRESS` reaches the local default-named Express instance on any machine. A hostname
+    # here would be wrong for everyone except the person who wrote it.
+    [string] $Instance = '.\SQLEXPRESS',
+
+    # MSSQL16 = SQL Server 2022. 2019 is MSSQL15, 2017 is MSSQL14. Check under
+    # HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server\Instance Names\SQL
     [string] $InstanceKey = 'MSSQL16.SQLEXPRESS',
     [string] $ServiceName = 'MSSQL$SQLEXPRESS',
     [string] $Database = 'Erp',
@@ -285,7 +290,10 @@ else {
 Write-Host ''
 Write-Host '== 8. Proving the SQL login works over TCP ==' -ForegroundColor Cyan
 
-& sqlcmd -S "tcp:$($Instance.Split('\')[0]),$Port" -U $LoginName -P $DbPassword -C -b -d $Database `
+# `tcp:localhost,1433` and not the instance name. Once a static port is pinned, the instance
+# name is irrelevant - and deriving a hostname from `.\SQLEXPRESS` yields `.`, which is not an
+# address. This connects the same way a container will: TCP, on the port, as the SQL login.
+& sqlcmd -S "tcp:localhost,$Port" -U $LoginName -P $DbPassword -C -b -d $Database `
     -Q "SET NOCOUNT ON; SELECT 'connected as ' + SUSER_SNAME() + ' to ' + DB_NAME();" -h -1 -W
 if ($LASTEXITCODE -ne 0) { throw 'The SQL login could not connect over TCP.' }
 

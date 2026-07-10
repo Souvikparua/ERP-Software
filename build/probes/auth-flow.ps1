@@ -20,8 +20,12 @@ $Password = 'SmartERP@2026'
 
 # The developer's own instance. The probe runs on the host, so Windows auth works and no
 # credential is read from .env. Containers reach the same instance via host.docker.internal.
-$SqlInstance = 'DESKTOP-G1CLSFT\SQLEXPRESS'
-$SqlDatabase = 'Erp'
+#
+# `.\SQLEXPRESS` rather than a machine name: the local instance is reachable that way on ANY
+# machine, and hard-coding a hostname makes the probe fail for the next person who clones this.
+# Override with SMARTERP_SQL_INSTANCE for a named or remote instance.
+$SqlInstance = if ($env:SMARTERP_SQL_INSTANCE) { $env:SMARTERP_SQL_INSTANCE } else { '.\SQLEXPRESS' }
+$SqlDatabase = if ($env:SMARTERP_SQL_DATABASE) { $env:SMARTERP_SQL_DATABASE } else { 'Erp' }
 
 $script:Failures = 0
 

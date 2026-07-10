@@ -54,9 +54,15 @@ const check = (ok, label, detail = '') => {
   if (!ok) failures++;
 };
 
-/** The developer's own SQL Server. There is no SQL Server container. */
-const SQL_INSTANCE = 'DESKTOP-G1CLSFT\\SQLEXPRESS';
-const SQL_DATABASE = 'Erp';
+/**
+ * The developer's own SQL Server. There is no SQL Server container.
+ *
+ * `.\SQLEXPRESS` rather than a machine name: the local instance is reachable that way on ANY
+ * machine, and hard-coding a hostname makes this probe fail for the next person who clones the
+ * repository. Override with SMARTERP_SQL_INSTANCE for a named or remote instance.
+ */
+const SQL_INSTANCE = process.env.SMARTERP_SQL_INSTANCE ?? '.\\SQLEXPRESS';
+const SQL_DATABASE = process.env.SMARTERP_SQL_DATABASE ?? 'Erp';
 
 /**
  * Clears account lockouts before the run.

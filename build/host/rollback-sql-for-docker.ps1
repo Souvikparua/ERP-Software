@@ -18,7 +18,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string] $Instance = 'DESKTOP-G1CLSFT\SQLEXPRESS',
+    [string] $Instance = '.\SQLEXPRESS',
     [string] $ServiceName = 'MSSQL$SQLEXPRESS',
     [string] $Database = 'Erp',
     [string] $LoginName = 'smarterp_app'
