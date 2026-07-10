@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Inventory bounded context: entities, value objects, enums, domain rules and domain events.
+    No EF Core, no ASP.NET, no AutoMapper. A NuGet reference appearing here is a smell.
+  -->
+  <PropertyGroup>
+    <RootNamespace>SmartERP.Inventory.Domain</RootNamespace>
+    <AssemblyName>SmartERP.Inventory.Domain</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\building-blocks\SmartERP.Common\SmartERP.Common.csproj" />
+  </ItemGroup>
+
+</Project>

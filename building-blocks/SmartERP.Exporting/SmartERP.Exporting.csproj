@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Excel (ClosedXML) and PDF (QuestPDF) generation behind IExcelWriter / IPdfWriter.
+
+    Five services offer downloads. Without this block each would take a direct
+    dependency on two reporting libraries and re-implement column formatting; with it
+    they depend on two interfaces and hand over rows.
+  -->
+  <PropertyGroup>
+    <RootNamespace>SmartERP.Exporting</RootNamespace>
+    <AssemblyName>SmartERP.Exporting</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SmartERP.Common\SmartERP.Common.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ClosedXML" />
+    <PackageReference Include="QuestPDF" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+  </ItemGroup>
+
+</Project>

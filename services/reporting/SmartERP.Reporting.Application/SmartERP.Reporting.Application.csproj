@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Reporting use cases: DTOs, service contracts + implementations, FluentValidation validators,
+    Mapperly mappers, and the repository interfaces Infrastructure implements.
+
+    On the EF Core reference: repositories hand back IQueryable<T> so a use case can compose
+    filter -> search -> sort -> page in one round trip, and ToListAsync/CountAsync are EF
+    extension methods. We reference EF Core here but never EF.SqlServer - the provider stays
+    in Infrastructure. See docs/ARCHITECTURE.md, "Why Application references EF Core".
+  -->
+  <PropertyGroup>
+    <RootNamespace>SmartERP.Reporting.Application</RootNamespace>
+    <AssemblyName>SmartERP.Reporting.Application</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SmartERP.Reporting.Domain\SmartERP.Reporting.Domain.csproj" />
+    <ProjectReference Include="..\..\..\building-blocks\SmartERP.Contracts\SmartERP.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\building-blocks\SmartERP.EventBus\SmartERP.EventBus.csproj" />
+    <ProjectReference Include="..\..\..\building-blocks\SmartERP.Exporting\SmartERP.Exporting.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Source generator: emits mapping code at compile time. See Directory.Packages.props
+         for why this is Mapperly and not AutoMapper. -->
+    <PackageReference Include="Riok.Mapperly" />
+    <PackageReference Include="FluentValidation" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.Extensions.Caching.Memory" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
+  </ItemGroup>
+
+</Project>

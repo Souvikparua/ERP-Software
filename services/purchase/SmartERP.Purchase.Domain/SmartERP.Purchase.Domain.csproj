@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Purchase bounded context: entities, value objects, enums, domain rules and domain events.
+    No EF Core, no ASP.NET, no AutoMapper. A NuGet reference appearing here is a smell.
+  -->
+  <PropertyGroup>
+    <RootNamespace>SmartERP.Purchase.Domain</RootNamespace>
+    <AssemblyName>SmartERP.Purchase.Domain</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\building-blocks\SmartERP.Common\SmartERP.Common.csproj" />
+  </ItemGroup>
+
+</Project>

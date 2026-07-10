@@ -65,10 +65,18 @@
   </ItemGroup>
 
   <ItemGroup Label="Mapping and Validation">
-    <!-- AutoMapper 12.0.1 carries GHSA-rvv3-g6hj-g44x (high). 13.x folds AddAutoMapper into
-         the main package, so the old AutoMapper.Extensions.Microsoft.DependencyInjection
-         package is gone. 15.x switched to a commercial licence - 13.0.1 is the right stop. -->
-    <PackageVersion Include="AutoMapper" Version="13.0.1" />
+    <!--
+      Mapping: Riok.Mapperly, not AutoMapper.
+
+      AutoMapper has no version that is both patched and permissively licensed:
+        < 15.1.1  -> GHSA-rvv3-g6hj-g44x, high-severity DoS via uncontrolled recursion
+        >= 15.1.1 -> Reciprocal Public License 1.5 (publish your source, or buy a licence)
+
+      Mapperly is Apache-2.0 with no advisories, and it is a source generator: mappings are
+      plain C# emitted at build time. An unmapped property is a build warning and a renamed
+      DTO member is a build error, instead of a runtime surprise on the invoice screen.
+    -->
+    <PackageVersion Include="Riok.Mapperly" Version="4.3.1" />
     <PackageVersion Include="FluentValidation" Version="11.9.2" />
     <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="11.9.2" />
   </ItemGroup>

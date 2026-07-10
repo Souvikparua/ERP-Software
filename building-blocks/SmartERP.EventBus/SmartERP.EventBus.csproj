@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    MassTransit wiring, the transactional Outbox, and the IEventPublisher abstraction
+    that Application layers publish through. Keeping MassTransit behind IEventPublisher
+    means a service's use cases never reference the broker directly, and unit tests get
+    a no-op publisher instead of a RabbitMQ connection.
+  -->
+  <PropertyGroup>
+    <RootNamespace>SmartERP.EventBus</RootNamespace>
+    <AssemblyName>SmartERP.EventBus</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SmartERP.Common\SmartERP.Common.csproj" />
+    <ProjectReference Include="..\SmartERP.Contracts\SmartERP.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MassTransit" />
+    <PackageReference Include="MassTransit.RabbitMQ" />
+    <PackageReference Include="MassTransit.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
+  </ItemGroup>
+
+</Project>

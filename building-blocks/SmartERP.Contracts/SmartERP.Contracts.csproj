@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Integration event contracts - the public, versioned language services speak to
+    each other over RabbitMQ. Plain records, no MassTransit dependency: the transport
+    should not leak into the contract.
+
+    Rule: these types are append-only. Removing or retyping a property breaks every
+    consumer still running the old build. Add V2 alongside, migrate, then retire.
+  -->
+  <PropertyGroup>
+    <RootNamespace>SmartERP.Contracts</RootNamespace>
+    <AssemblyName>SmartERP.Contracts</AssemblyName>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Shared kernel. API envelopes, paging contracts, audit interfaces, exception
+    hierarchy, ERP-wide constants.
+
+    Zero package references, by design. Every service and the gateway depend on this,
+    so anything added here is added everywhere. If you are tempted to reference EF Core
+    or ASP.NET Core from Common, the type you are writing belongs somewhere else.
+  -->
+  <PropertyGroup>
+    <RootNamespace>SmartERP.Common</RootNamespace>
+    <AssemblyName>SmartERP.Common</AssemblyName>
+  </PropertyGroup>
+
+</Project>
