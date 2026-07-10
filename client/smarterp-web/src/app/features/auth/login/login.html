@@ -1,158 +1,421 @@
-<div class="login">
-  <!-- Left: brand panel. Collapses away below 900px so the form gets the whole screen. -->
-  <aside class="login__brand" aria-hidden="true">
-    <div class="login__brand-inner">
-      <div class="login__logo">
-        <svg viewBox="0 0 32 32" width="36" height="36" role="img" aria-label="SmartERP">
-          <rect width="32" height="32" rx="8" fill="currentColor" />
-          <path
-            d="M21 11.5c0-1.6-1.8-2.8-4.6-2.8-2.9 0-4.9 1.3-4.9 3.3 0 4.4 9.8 2.4 9.8 6.9 0 2.2-2.2 3.7-5.4 3.7-3.1 0-5.4-1.4-5.4-3.2"
-            stroke="#fff"
-            stroke-width="2.2"
-            stroke-linecap="round"
-            fill="none" />
-        </svg>
+<div class="auth">
+  <div class="auth__card">
+    <!-- ==========================================================================
+         Left: brand panel. Purely decorative, so aria-hidden. Everything it says is
+         marketing, and a screen-reader user gains nothing from hearing the laptop.
+         Collapses below 980px so the form owns the whole viewport on a phone.
+         ========================================================================== -->
+    <aside class="panel" aria-hidden="true">
+      <div class="panel__decor">
+        <span class="panel__glow panel__glow--tr"></span>
+        <span class="panel__glow panel__glow--bl"></span>
+        <span class="panel__dots"></span>
       </div>
-      <h1 class="login__brand-title">SmartERP</h1>
-      <p class="login__brand-tagline">
-        Employees, inventory, sales and purchase — one system, one source of truth.
-      </p>
 
-      <ul class="login__brand-points">
-        <li>Role-based access across seven services</li>
-        <li>GST-ready invoicing in ₹ lakh format</li>
-        <li>Real-time stock and low-stock alerts</li>
-      </ul>
-    </div>
-  </aside>
-
-  <!-- Right: the form -->
-  <main class="login__panel">
-    <div class="login__card">
-      <header class="login__header">
-        <h2 class="login__title">Sign in</h2>
-        <p class="login__subtitle">Enter your credentials to access the console.</p>
-      </header>
-
-      <!--
-        role="alert" so a screen reader announces the failure the moment it appears.
-        Without it, a sighted user sees red text and a blind user hears nothing at all.
-      -->
-      @if (formError()) {
-        <div class="login__error" role="alert">
-          <mat-icon aria-hidden="true">{{ isLockedOut() ? 'lock_clock' : 'error_outline' }}</mat-icon>
-          <span>{{ formError() }}</span>
-        </div>
-      }
-
-      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-        <mat-form-field appearance="outline" class="login__field">
-          <mat-label>Username or email</mat-label>
-          <input
-            matInput
-            formControlName="userNameOrEmail"
-            autocomplete="username"
-            spellcheck="false"
-            autocapitalize="none"
-            [attr.aria-invalid]="form.controls.userNameOrEmail.invalid && form.controls.userNameOrEmail.touched" />
-          <mat-icon matPrefix aria-hidden="true">person_outline</mat-icon>
-
-          @if (form.controls.userNameOrEmail.hasError('required')) {
-            <mat-error>Username or email is required.</mat-error>
-          }
-          @if (form.controls.userNameOrEmail.hasError('server')) {
-            <mat-error>{{ form.controls.userNameOrEmail.getError('server') }}</mat-error>
-          }
-        </mat-form-field>
-
-        <mat-form-field appearance="outline" class="login__field">
-          <mat-label>Password</mat-label>
-          <input
-            matInput
-            formControlName="password"
-            [type]="showPassword() ? 'text' : 'password'"
-            autocomplete="current-password" />
-          <mat-icon matPrefix aria-hidden="true">lock_outline</mat-icon>
-
-          <!--
-            type="button": inside a <form>, a <button> with no type submits it. Clicking the
-            eye icon would post the form, which is a genuinely confusing bug to chase.
-          -->
-          <button
-            mat-icon-button
-            matSuffix
-            type="button"
-            (click)="togglePasswordVisibility()"
-            [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
-            [attr.aria-pressed]="showPassword()">
-            <mat-icon>{{ showPassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
-          </button>
-
-          @if (form.controls.password.hasError('required')) {
-            <mat-error>Password is required.</mat-error>
-          }
-          @if (form.controls.password.hasError('server')) {
-            <mat-error>{{ form.controls.password.getError('server') }}</mat-error>
-          }
-        </mat-form-field>
-
-        <div class="login__row">
-          <mat-checkbox formControlName="rememberMe" color="primary">Remember me</mat-checkbox>
-          <a href="#" class="login__link" (click)="$event.preventDefault()">Forgot password?</a>
+      <div class="panel__inner">
+        <div class="panel__brand">
+          <svg class="logo" viewBox="0 0 40 40" width="38" height="38">
+            <defs>
+              <linearGradient id="logoTop" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#60a5fa" />
+                <stop offset="1" stop-color="#3b82f6" />
+              </linearGradient>
+              <linearGradient id="logoLeft" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#3b82f6" />
+                <stop offset="1" stop-color="#1d4ed8" />
+              </linearGradient>
+              <linearGradient id="logoRight" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#2563eb" />
+                <stop offset="1" stop-color="#1e3a8a" />
+              </linearGradient>
+            </defs>
+            <!-- An isometric cube: three faces, three tones. Reads as a "block" of data. -->
+            <path d="M20 4 L34 12 L20 20 L6 12 Z" fill="url(#logoTop)" />
+            <path d="M6 12 L20 20 L20 36 L6 28 Z" fill="url(#logoLeft)" />
+            <path d="M34 12 L34 28 L20 36 L20 20 Z" fill="url(#logoRight)" />
+          </svg>
+          <span class="panel__brand-name">SmartERP</span>
         </div>
 
-        <button
-          mat-flat-button
-          color="primary"
-          type="submit"
-          class="login__submit"
-          [disabled]="isSubmitting()">
-          @if (isSubmitting()) {
-            <mat-progress-spinner diameter="20" mode="indeterminate" />
-            <span>Signing in…</span>
-          } @else {
-            <span>Sign in</span>
-          }
+        <h1 class="panel__title">
+          Manage Your Business
+          <br />
+          with <span class="panel__title-accent">SmartERP</span>
+        </h1>
+
+        <p class="panel__lede">
+          SmartERP is a complete solution to manage your organization efficiently and effectively.
+        </p>
+
+        <!-- ------------------------------------------------------------------
+             Illustration.
+
+             The reference is a bespoke 3D render. This is a vector recreation:
+             same composition (laptop + phone + plant), same content (KPI row,
+             sales line, top-products donut, statistics ring, monthly bars).
+
+             Inline SVG rather than an <img>: our CSP is `img-src 'self' data:`,
+             so a CDN illustration would be blocked, and inlining costs no extra
+             request. To swap in the original artwork, drop it in `public/` and
+             replace this <svg> with an <img src="login-illustration.png">.
+             ------------------------------------------------------------------ -->
+        <div class="panel__art">
+          <svg viewBox="0 0 640 380" role="img" aria-label="SmartERP dashboard on a laptop and a phone">
+            <defs>
+              <linearGradient id="screenBg" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#ffffff" />
+                <stop offset="1" stop-color="#f4f7fc" />
+              </linearGradient>
+              <linearGradient id="lidEdge" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#d7dde8" />
+                <stop offset="1" stop-color="#aab4c5" />
+              </linearGradient>
+              <linearGradient id="baseGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#e2e7ef" />
+                <stop offset="1" stop-color="#aeb7c6" />
+              </linearGradient>
+              <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#60a5fa" />
+                <stop offset="1" stop-color="#2563eb" />
+              </linearGradient>
+            </defs>
+
+            <!-- ---------- laptop ---------- -->
+            <g>
+              <rect x="60" y="30" width="380" height="248" rx="12" fill="url(#lidEdge)" />
+              <rect x="70" y="40" width="360" height="228" rx="7" fill="url(#screenBg)" />
+
+              <!-- app sidebar -->
+              <rect x="70" y="40" width="42" height="228" rx="7" fill="#0f1e47" />
+              <rect x="70" y="40" width="14" height="228" fill="#0f1e47" />
+              <rect x="82" y="52" width="18" height="18" rx="5" fill="#3b82f6" />
+              <rect x="80" y="86" width="22" height="12" rx="3" fill="#2563eb" />
+              <!-- Written out rather than looped. `y="{{ i }}"` on an SVG element binds to the
+                   read-only SVGAnimatedLength property and Angular rejects it; `[attr.y]` works
+                   but buys nothing on static artwork. -->
+              <rect x="80" y="106" width="22" height="10" rx="3" fill="#26365f" />
+              <rect x="80" y="124" width="22" height="10" rx="3" fill="#26365f" />
+              <rect x="80" y="142" width="22" height="10" rx="3" fill="#26365f" />
+              <rect x="80" y="160" width="22" height="10" rx="3" fill="#26365f" />
+              <rect x="80" y="178" width="22" height="10" rx="3" fill="#26365f" />
+              <rect x="80" y="196" width="22" height="10" rx="3" fill="#26365f" />
+
+              <!-- topbar -->
+              <rect x="120" y="50" width="70" height="9" rx="3" fill="#c9d2e0" />
+              <circle cx="410" cy="55" r="5" fill="#e3e8f0" />
+              <circle cx="394" cy="55" r="5" fill="#e3e8f0" />
+
+              <!-- KPI row -->
+              <g>
+                <rect x="120" y="70" width="96" height="46" rx="7" fill="#eef4ff" />
+                <rect x="128" y="79" width="44" height="5" rx="2" fill="#93b4f0" />
+                <rect x="128" y="90" width="56" height="8" rx="3" fill="#1d3a73" />
+                <rect x="188" y="80" width="22" height="26" rx="5" fill="#2563eb" />
+
+                <rect x="224" y="70" width="96" height="46" rx="7" fill="#ecfdf5" />
+                <rect x="232" y="79" width="40" height="5" rx="2" fill="#86dcbb" />
+                <rect x="232" y="90" width="56" height="8" rx="3" fill="#12503b" />
+                <rect x="292" y="80" width="22" height="26" rx="5" fill="#10b981" />
+
+                <rect x="328" y="70" width="96" height="46" rx="7" fill="#fff5ed" />
+                <rect x="336" y="79" width="38" height="5" rx="2" fill="#f6b58a" />
+                <rect x="336" y="90" width="52" height="8" rx="3" fill="#7a3d13" />
+                <rect x="396" y="80" width="22" height="26" rx="5" fill="#f97316" />
+              </g>
+
+              <!-- sales overview -->
+              <rect x="120" y="126" width="180" height="132" rx="8" fill="#ffffff" stroke="#e6ebf3" />
+              <rect x="130" y="136" width="60" height="6" rx="3" fill="#8fa0bb" />
+              <line x1="132" y1="176" x2="290" y2="176" stroke="#eef1f6" />
+              <line x1="132" y1="196" x2="290" y2="196" stroke="#eef1f6" />
+              <line x1="132" y1="216" x2="290" y2="216" stroke="#eef1f6" />
+              <line x1="132" y1="236" x2="290" y2="236" stroke="#eef1f6" />
+              <polyline
+                points="140,232 162,214 184,222 206,196 228,204 250,178 272,186 288,164"
+                fill="none" stroke="#2563eb" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+              <circle cx="140" cy="232" r="2.6" fill="#2563eb" />
+              <circle cx="162" cy="214" r="2.6" fill="#2563eb" />
+              <circle cx="184" cy="222" r="2.6" fill="#2563eb" />
+              <circle cx="206" cy="196" r="2.6" fill="#2563eb" />
+              <circle cx="228" cy="204" r="2.6" fill="#2563eb" />
+              <circle cx="250" cy="178" r="2.6" fill="#2563eb" />
+              <circle cx="272" cy="186" r="2.6" fill="#2563eb" />
+              <circle cx="288" cy="164" r="2.6" fill="#2563eb" />
+
+              <!-- top products -->
+              <rect x="308" y="126" width="116" height="132" rx="8" fill="#ffffff" stroke="#e6ebf3" />
+              <rect x="318" y="136" width="52" height="6" rx="3" fill="#8fa0bb" />
+              <g transform="translate(348,192)">
+                <circle r="30" fill="none" stroke="#e8eefb" stroke-width="13" />
+                <!-- 2*pi*30 = 188.5. Four arcs, drawn with dash offsets. -->
+                <circle r="30" fill="none" stroke="#1d4ed8" stroke-width="13"
+                        stroke-dasharray="66 122" transform="rotate(-90)" />
+                <circle r="30" fill="none" stroke="#3b82f6" stroke-width="13"
+                        stroke-dasharray="47 141" stroke-dashoffset="-66" transform="rotate(-90)" />
+                <circle r="30" fill="none" stroke="#60a5fa" stroke-width="13"
+                        stroke-dasharray="38 150" stroke-dashoffset="-113" transform="rotate(-90)" />
+                <circle r="30" fill="none" stroke="#bfdbfe" stroke-width="13"
+                        stroke-dasharray="37 151" stroke-dashoffset="-151" transform="rotate(-90)" />
+              </g>
+            </g>
+
+            <!-- laptop base -->
+            <path d="M30 278 H470 L486 300 H14 Z" fill="url(#baseGrad)" />
+            <rect x="215" y="282" width="70" height="5" rx="2.5" fill="#9aa5b6" />
+            <ellipse cx="250" cy="308" rx="210" ry="7" fill="#050d24" opacity="0.35" />
+
+            <!-- ---------- phone ---------- -->
+            <g transform="translate(452,96)">
+              <rect x="0" y="0" width="150" height="230" rx="20" fill="#c8d0dd" />
+              <rect x="5" y="5" width="140" height="220" rx="16" fill="#ffffff" />
+              <rect x="55" y="9" width="40" height="7" rx="3.5" fill="#c8d0dd" />
+
+              <rect x="18" y="28" width="46" height="6" rx="3" fill="#8fa0bb" />
+
+              <!-- progress ring -->
+              <g transform="translate(75,84)">
+                <circle r="30" fill="none" stroke="#e8eefb" stroke-width="9" />
+                <!-- 75% of 2*pi*30 = 141.4 of 188.5 -->
+                <circle r="30" fill="none" stroke="url(#ringGrad)" stroke-width="9" stroke-linecap="round"
+                        stroke-dasharray="141 48" transform="rotate(-90)" />
+                <text x="0" y="5" text-anchor="middle" font-family="Segoe UI, sans-serif"
+                      font-size="15" font-weight="700" fill="#12306e">75%</text>
+              </g>
+              <rect x="46" y="124" width="58" height="5" rx="2.5" fill="#b6c1d3" />
+
+              <!-- monthly bars, baseline y = 190 -->
+              <g>
+                <rect x="24" y="158" width="9" height="32" rx="3" fill="#3b82f6" />
+                <rect x="40" y="142" width="9" height="48" rx="3" fill="#3b82f6" />
+                <rect x="56" y="164" width="9" height="26" rx="3" fill="#3b82f6" />
+                <rect x="72" y="132" width="9" height="58" rx="3" fill="#3b82f6" />
+                <rect x="88" y="148" width="9" height="42" rx="3" fill="#3b82f6" />
+                <rect x="104" y="124" width="9" height="66" rx="3" fill="#3b82f6" />
+                <rect x="120" y="138" width="9" height="52" rx="3" fill="#3b82f6" />
+                <line x1="18" y1="192" x2="132" y2="192" stroke="#e6ebf3" />
+              </g>
+
+              <rect x="18" y="200" width="52" height="5" rx="2.5" fill="#b6c1d3" />
+              <rect x="18" y="210" width="66" height="7" rx="3" fill="#1d3a73" />
+            </g>
+
+            <!-- ---------- plant ---------- -->
+            <g transform="translate(20,208)">
+              <path d="M34 46 C30 20 16 8 4 2 C6 22 16 40 34 48 Z" fill="#2f9e6a" />
+              <path d="M40 46 C48 22 66 12 80 8 C76 28 64 44 42 50 Z" fill="#3fb87d" />
+              <path d="M38 48 C38 26 40 12 42 0 C46 14 46 32 42 50 Z" fill="#268a5b" />
+              <path d="M22 62 H62 L56 100 H28 Z" fill="#f1f4f8" />
+              <!-- rx is not a valid attribute on <path>. The pot rim is a rect. -->
+              <rect x="18" y="54" width="48" height="10" rx="3" fill="#e3e8f0" />
+              <ellipse cx="42" cy="102" rx="26" ry="5" fill="#050d24" opacity="0.3" />
+            </g>
+          </svg>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ==========================================================================
+         Right: the form
+         ========================================================================== -->
+    <main class="form-panel">
+      <div class="form-panel__top">
+        <button type="button" class="lang" (click)="notImplemented('Language selection')">
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" class="lang__globe">
+            <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6" />
+            <path d="M3 12h18M12 3c2.6 2.6 2.6 15.4 0 18M12 3c-2.6 2.6-2.6 15.4 0 18"
+                  fill="none" stroke="currentColor" stroke-width="1.6" />
+          </svg>
+          <span>English</span>
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" class="lang__chev">
+            <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
         </button>
-      </form>
+      </div>
 
-      <!--
-        Development only. appConfig.isProduction is derived from the runtime config the
-        container injects, so this block cannot ship to production by accident - and the
-        server refuses to create these accounts outside Development anyway.
-      -->
-      @if (showDemoCredentials) {
-        <section class="login__demo" aria-labelledby="demo-heading">
-          <h3 id="demo-heading" class="login__demo-title">
-            <mat-icon aria-hidden="true">science</mat-icon>
-            Demo accounts
-          </h3>
-          <p class="login__demo-hint">Click one to fill the form. All use <code>SmartERP&#64;2026</code>.</p>
+      <div class="form-panel__body">
+        <header class="head">
+          <h2 class="head__title">Welcome Back!</h2>
+          <p class="head__sub">Sign in to continue to SmartERP</p>
+        </header>
 
-          <div class="login__demo-grid">
-            <button type="button" class="login__demo-chip" (click)="useDemoAccount('admin')">
-              <strong>admin</strong><span>Admin</span>
-            </button>
-            <button type="button" class="login__demo-chip" (click)="useDemoAccount('hr.manager')">
-              <strong>hr.manager</strong><span>HR</span>
-            </button>
-            <button type="button" class="login__demo-chip" (click)="useDemoAccount('sales.exec')">
-              <strong>sales.exec</strong><span>Sales</span>
-            </button>
-            <button type="button" class="login__demo-chip" (click)="useDemoAccount('inventory.officer')">
-              <strong>inventory.officer</strong><span>Inventory</span>
-            </button>
-            <button type="button" class="login__demo-chip" (click)="useDemoAccount('employee')">
-              <strong>employee</strong><span>Employee</span>
+        <!-- role="alert" so a screen reader announces the failure the moment it appears.
+             Without it a sighted user sees red text and a blind user hears nothing. -->
+        @if (formError()) {
+          <div class="alert" role="alert">
+            @if (isLockedOut()) {
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <rect x="5" y="11" width="14" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.8" />
+                <path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.8" />
+              </svg>
+            } @else {
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8" />
+                <path d="M12 7v6M12 16.5v.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+              </svg>
+            }
+            <span>{{ formError() }}</span>
+          </div>
+        }
+
+        <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+          <!-- Labelled "Email Address" per the design, but the API accepts a username too and
+               the seeded accounts ARE usernames. No Validators.email - see login.ts. -->
+          <label class="field" for="loginIdentifier">
+            <span class="field__label">Email Address</span>
+            <span class="field__control" [class.field__control--invalid]="form.controls.userNameOrEmail.touched && form.controls.userNameOrEmail.invalid">
+              <svg class="field__icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7" />
+                <path d="M4 7l8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+              </svg>
+              <input
+                id="loginIdentifier"
+                type="text"
+                formControlName="userNameOrEmail"
+                placeholder="Enter your email"
+                autocomplete="username"
+                spellcheck="false"
+                autocapitalize="none"
+                [attr.aria-invalid]="form.controls.userNameOrEmail.touched && form.controls.userNameOrEmail.invalid" />
+            </span>
+            @if (form.controls.userNameOrEmail.touched && form.controls.userNameOrEmail.hasError('required')) {
+              <span class="field__error">Email or username is required.</span>
+            }
+            @if (form.controls.userNameOrEmail.hasError('server')) {
+              <span class="field__error">{{ form.controls.userNameOrEmail.getError('server') }}</span>
+            }
+          </label>
+
+          <label class="field" for="loginPassword">
+            <span class="field__label">Password</span>
+            <span class="field__control" [class.field__control--invalid]="form.controls.password.touched && form.controls.password.invalid">
+              <svg class="field__icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <rect x="5" y="10" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7" />
+                <path d="M8.5 10V7.5a3.5 3.5 0 0 1 7 0V10" fill="none" stroke="currentColor" stroke-width="1.7" />
+              </svg>
+              <input
+                id="loginPassword"
+                [type]="showPassword() ? 'text' : 'password'"
+                formControlName="password"
+                placeholder="Enter your password"
+                autocomplete="current-password"
+                [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid" />
+
+              <!-- type="button". Inside a <form>, a <button> with no type SUBMITS it - clicking
+                   the eye would post the form, which is a genuinely confusing bug to chase. -->
+              <button
+                type="button"
+                class="field__reveal"
+                (click)="togglePasswordVisibility()"
+                [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+                [attr.aria-pressed]="showPassword()">
+                @if (showPassword()) {
+                  <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+                    <path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"
+                          fill="none" stroke="currentColor" stroke-width="1.7" />
+                    <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.7" />
+                  </svg>
+                } @else {
+                  <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+                    <path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"
+                          fill="none" stroke="currentColor" stroke-width="1.7" />
+                    <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.7" />
+                    <path d="M4 20 20 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                  </svg>
+                }
+              </button>
+            </span>
+            @if (form.controls.password.touched && form.controls.password.hasError('required')) {
+              <span class="field__error">Password is required.</span>
+            }
+            @if (form.controls.password.hasError('server')) {
+              <span class="field__error">{{ form.controls.password.getError('server') }}</span>
+            }
+          </label>
+
+          <div class="row">
+            <label class="check">
+              <input type="checkbox" formControlName="rememberMe" />
+              <span class="check__box" aria-hidden="true"></span>
+              <span class="check__text">Remember me</span>
+            </label>
+
+            <button type="button" class="link" (click)="notImplemented('Password reset')">
+              Forgot Password?
             </button>
           </div>
 
-          <p class="login__demo-note">
-            Sign in as <code>employee</code> and the Users screen returns <strong>403</strong> —
-            the sidebar hides it, and the server refuses it.
-          </p>
-        </section>
-      }
-    </div>
-  </main>
+          <button type="submit" class="submit" [disabled]="isSubmitting()">
+            @if (isSubmitting()) {
+              <span class="submit__spinner" aria-hidden="true"></span>
+              <span>Signing in…</span>
+            } @else {
+              <span>Sign In</span>
+            }
+          </button>
+        </form>
+
+        <div class="divider"><span>or sign in with</span></div>
+
+        <div class="social">
+          <button type="button" class="social__btn" (click)="notImplemented('Google sign-in')">
+            <svg viewBox="0 0 48 48" width="19" height="19" aria-hidden="true">
+              <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.6 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6.1C12.3 13.2 17.6 9.5 24 9.5Z" />
+              <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.2-.4-4.7H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4 6.9-10 6.9-17.3Z" />
+              <path fill="#FBBC05" d="M10.4 28.7a14.6 14.6 0 0 1 0-9.4l-7.8-6.1a24 24 0 0 0 0 21.6l7.8-6.1Z" />
+              <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.2-8.4 2.2-6.4 0-11.7-3.7-13.6-9.9l-7.8 6.1C6.5 42.6 14.6 48 24 48Z" />
+            </svg>
+            <span>Google</span>
+          </button>
+
+          <button type="button" class="social__btn" (click)="notImplemented('Microsoft sign-in')">
+            <svg viewBox="0 0 23 23" width="18" height="18" aria-hidden="true">
+              <rect x="1" y="1" width="10" height="10" fill="#F25022" />
+              <rect x="12" y="1" width="10" height="10" fill="#7FBA00" />
+              <rect x="1" y="12" width="10" height="10" fill="#00A4EF" />
+              <rect x="12" y="12" width="10" height="10" fill="#FFB900" />
+            </svg>
+            <span>Microsoft</span>
+          </button>
+        </div>
+
+        <p class="signup">
+          Don't have an account?
+          <button type="button" class="link link--strong" (click)="notImplemented('Self-service sign-up')">
+            Sign up
+          </button>
+        </p>
+
+        <!-- Development only, and collapsed by default so the page matches the design as drawn.
+             appConfig.isProduction reads the runtime config the container injects, and the server
+             refuses to create these accounts outside Development regardless. -->
+        @if (showDemoCredentials) {
+          <details class="demo">
+            <summary class="demo__summary">Demo accounts (development only)</summary>
+            <p class="demo__hint">All use <code>SmartERP&#64;2026</code>. Click to fill the form.</p>
+            <div class="demo__grid">
+              @for (account of [
+                { user: 'admin', role: 'Admin' },
+                { user: 'hr.manager', role: 'HR' },
+                { user: 'sales.exec', role: 'Sales' },
+                { user: 'inventory.officer', role: 'Inventory' },
+                { user: 'employee', role: 'Employee' }
+              ]; track account.user) {
+                <button type="button" class="demo__chip" (click)="useDemoAccount(account.user)">
+                  <strong>{{ account.user }}</strong>
+                  <span>{{ account.role }}</span>
+                </button>
+              }
+            </div>
+            <p class="demo__note">
+              Sign in as <code>employee</code> and the Users screen returns <strong>403</strong>.
+            </p>
+          </details>
+        }
+      </div>
+
+      <footer class="form-panel__footer">
+        © {{ currentYear }} SmartERP. All rights reserved.
+      </footer>
+    </main>
+  </div>
 </div>

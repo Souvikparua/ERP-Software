@@ -37,7 +37,12 @@ export class AuthService {
     return roles.some((role) => held.includes(role));
   }
 
-  login(request: LoginRequest): Observable<AuthenticatedUser> {
+  /**
+   * @param remember When false the session is scoped to the tab and dies when it closes.
+   *                 The flag never leaves the browser - the server issues the same token pair
+   *                 either way, and how long the client keeps it is the client's business.
+   */
+  login(request: LoginRequest, remember = true): Observable<AuthenticatedUser> {
     return this.http.post<ApiResponse<AuthResponse>>(`${this.api}/login`, request).pipe(
       map((response) => {
         const auth = response.data;
@@ -49,7 +54,7 @@ export class AuthService {
         return auth;
       }),
       tap((auth) => {
-        this.storage.save(auth.accessToken, auth.refreshToken, auth.accessTokenExpiresAtUtc, auth.user);
+        this.storage.save(auth.accessToken, auth.refreshToken, auth.accessTokenExpiresAtUtc, auth.user, remember);
         this.currentUser.set(auth.user);
       }),
       map((auth) => auth.user),
@@ -77,7 +82,9 @@ export class AuthService {
         return auth;
       }),
       tap((auth) => {
-        this.storage.save(auth.accessToken, auth.refreshToken, auth.accessTokenExpiresAtUtc, auth.user);
+        // update(), not save(): a refresh must not silently promote a tab-scoped session into a
+        // persistent one, nor demote a remembered session into a tab-scoped one.
+        this.storage.update(auth.accessToken, auth.refreshToken, auth.accessTokenExpiresAtUtc, auth.user);
         this.currentUser.set(auth.user);
       }),
       map((auth) => auth.accessToken),

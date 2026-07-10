@@ -14,11 +14,30 @@ build rather than a quiet lie.
 
 | File | Screen |
 | --- | --- |
-| `01-login.png` | Sign-in, with the development-only demo account chips |
+| `01-login.png` | Sign-in, split-panel design |
 | `02-dashboard-light.png` | Dashboard, light theme, as `admin` |
 | `03-users.png` | Users & Roles, loaded from the live `GET /api/users` |
 | `04-dashboard-dark.png` | Dashboard, dark theme |
 | `05-dashboard-employee.png` | Dashboard as `employee` — note the sidebar has no Users & Roles |
+| `06-login-dark.png` | Sign-in, dark theme. The navy brand panel does **not** invert — it is a fixed brand surface, like the collapsed sidebar rail |
+
+## What is real on the login page, and what is not
+
+The design shows Google/Microsoft sign-in, self-service sign-up, password reset and a language
+picker. **None of those exist in the Identity service.** They are rendered exactly as designed —
+the design is the contract — and pressing one says so, because a control that looks live and
+silently does nothing is the most confusing thing a UI can do. The smoke test asserts that.
+
+Two things in the mockup were deliberately *not* copied:
+
+- **`© 2024`** is bound to the current year. A frozen copyright is a bug, not fidelity.
+- **`Email Address`** keeps its label but has no `Validators.email`. The API accepts a username or
+  an email, and the seeded accounts (`admin`, `hr.manager`) are usernames — an email validator
+  would reject every one of them before the request left the browser.
+
+The illustration is an inline SVG recreation of the reference 3D render. Our CSP is
+`img-src 'self' data:`, so a CDN asset would be blocked; inlining also costs no extra request.
+To use the original artwork, drop it in `public/` and swap the `<svg>` for an `<img>`.
 
 ## What the smoke test asserts
 
@@ -26,6 +45,11 @@ Beyond taking pictures, it fails the build on:
 
 - `authGuard` not redirecting an anonymous visit to `/login`
 - login not routing to `/dashboard`
+- **"Remember me" not doing anything.** Unchecked, the session must live in `sessionStorage` and
+  die with the tab; checked, in `localStorage`. A checkbox that changes nothing promises a
+  security property it does not deliver, which is worse than having no checkbox.
+- the navy brand panel following the dark theme, or the form panel failing to
+- the copyright year being hard-coded rather than bound
 - the KPI card not rendering **`₹25,60,000`** — Indian lakh grouping. `LOCALE_ID: 'en-IN'` alone
   does **not** achieve this; `registerLocaleData(localeEnIn)` in `main.ts` is what does. Forgetting
   it produces `₹2,560,000`: right digits, wrong commas, no error.

@@ -1,29 +1,16 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router } from '@angular/router';
 import { appConfig } from '../../../core/config/app-config';
-import { ApiResponse, ErrorCodes } from '../../../core/models/auth.models';
+import { ApiResponse } from '../../../core/models/auth.models';
 import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [
-    ReactiveFormsModule,
-    MatButtonModule,
-    MatCheckboxModule,
-    MatFormFieldModule,
-    MatIconModule,
-    MatInputModule,
-    MatProgressSpinnerModule,
-  ],
+  imports: [ReactiveFormsModule],
   templateUrl: './login.html',
   styleUrl: './login.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -33,25 +20,37 @@ export class LoginComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly snackBar = inject(MatSnackBar);
 
   readonly isSubmitting = signal(false);
   readonly showPassword = signal(false);
 
   /**
-   * Server-side failures that are not field-level: wrong credentials, locked account.
-   * Rendered above the form rather than as a toast, because the user is looking here.
+   * Failures that are not field-level: wrong credentials, a locked account, a throttle.
+   * Rendered above the form rather than as a toast, because that is where the user is looking.
    */
   readonly formError = signal<string | null>(null);
 
-  /** True once the account is locked, so we can offer something more useful than "try again". */
+  /** True once the account is locked, so the icon can say something more useful than "error". */
   readonly isLockedOut = signal(false);
 
   readonly showDemoCredentials = !appConfig.isProduction;
 
+  /** Bound, not hard-coded. A copyright frozen at the year the page was written is a bug. */
+  readonly currentYear = new Date().getFullYear();
+
   readonly form = this.fb.nonNullable.group({
-    // No minLength on login. The password either matches the stored hash or it does not;
-    // rejecting a short one client-side leaks that no account has a short password, and locks
-    // out anyone whose password predates a policy change.
+    /**
+     * Labelled "Email Address" to match the design, but NOT validated as an email.
+     *
+     * The API accepts a username or an email (`LoginRequest.UserNameOrEmail`), and the seeded
+     * accounts are usernames: `admin`, `hr.manager`. An `Validators.email` here would reject
+     * every one of them client-side, before the server ever saw the request.
+     *
+     * No minLength on the password either. It either matches the stored hash or it does not;
+     * a client-side length rule leaks that no account has a short password, and locks out
+     * anyone whose password predates a policy change.
+     */
     userNameOrEmail: ['', [Validators.required, Validators.maxLength(256)]],
     password: ['', [Validators.required, Validators.maxLength(256)]],
     rememberMe: [true],
@@ -61,9 +60,24 @@ export class LoginComponent {
     this.showPassword.update((shown) => !shown);
   }
 
-  /** Fills the form from the demo card. Development only. */
+  /** Fills the form from a demo chip. Development only. */
   useDemoAccount(userName: string): void {
     this.form.patchValue({ userNameOrEmail: userName, password: 'SmartERP@2026' });
+  }
+
+  /**
+   * Everything the mockup draws but the backend does not implement.
+   *
+   * The buttons are rendered exactly as designed rather than hidden - the design is the
+   * contract - but pressing one says what is true. A control that looks live and silently does
+   * nothing is the single most confusing thing a UI can do.
+   */
+  notImplemented(feature: string): void {
+    this.snackBar.open(`${feature} is not configured yet.`, 'Dismiss', {
+      duration: 4000,
+      horizontalPosition: 'center',
+      verticalPosition: 'bottom',
+    });
   }
 
   submit(): void {
@@ -76,9 +90,9 @@ export class LoginComponent {
     }
 
     this.isSubmitting.set(true);
-    const { userNameOrEmail, password } = this.form.getRawValue();
+    const { userNameOrEmail, password, rememberMe } = this.form.getRawValue();
 
-    this.auth.login({ userNameOrEmail, password }).subscribe({
+    this.auth.login({ userNameOrEmail, password }, rememberMe).subscribe({
       next: () => {
         this.isSubmitting.set(false);
         const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') ?? '/dashboard';
@@ -99,8 +113,8 @@ export class LoginComponent {
 
     const body = error.error as ApiResponse | undefined;
 
-    // Field-level validation (empty username) comes back as 400 with an `errors` map keyed by
-    // camelCase property name - exactly the control names above. Bind them straight on.
+    // Field-level validation comes back as 400 with an `errors` map keyed by camelCase property
+    // name - exactly the control names above. Bind them straight onto the controls.
     if (error.status === 400 && body?.errors) {
       for (const [field, messages] of Object.entries(body.errors)) {
         this.form.get(field)?.setErrors({ server: messages[0] });
@@ -113,14 +127,10 @@ export class LoginComponent {
       return;
     }
 
-    // 429 comes from the GATEWAY's rate limiter, not from Identity, so it carries no ApiResponse
-    // body. Falling through to the `?? 'Invalid username or password.'` default below tells a user
-    // with the correct password that it is wrong - so they retype it, hit the limiter again, and
-    // conclude the system is broken. Say what actually happened.
+    // 429 comes from the GATEWAY's rate limiter, not from Identity. It now returns an ApiResponse
+    // body, but keep the Retry-After fallback: without WithExposedHeaders on the server, CORS
+    // hides that header from JavaScript entirely.
     if (error.status === 429) {
-      // The gateway now returns an ApiResponse body on 429, so prefer its message - it already
-      // knows the exact window. Retry-After is the fallback, and is only readable because the
-      // gateway lists it in WithExposedHeaders; CORS hides response headers from JS otherwise.
       const retryAfter = error.headers.get('Retry-After');
       const fallback = `Too many sign-in attempts. Please wait ${retryAfter ? `${retryAfter} seconds` : 'a minute'} and try again.`;
       this.formError.set(body?.message ?? fallback);
@@ -132,17 +142,15 @@ export class LoginComponent {
       return;
     }
 
-    // The server returns one message for wrong-password and unknown-user alike, on purpose:
+    // The server returns ONE message for wrong-password and unknown-user alike, on purpose:
     // distinguishing them hands an attacker a staff directory. Do not try to be helpful here.
     const message = body?.message ?? 'Invalid username or password.';
     this.formError.set(message);
 
-    // ACCOUNT_LOCKED is only ever returned when the password was CORRECT, so it is safe to
-    // acknowledge - whoever is reading it already knows the password.
+    // ACCOUNT_LOCKED is only ever returned when the password was CORRECT, so acknowledging it
+    // leaks nothing - whoever is reading it already knows the password.
     if (message.toLowerCase().includes('locked')) {
       this.isLockedOut.set(true);
     }
   }
-
-  protected readonly ErrorCodes = ErrorCodes;
 }

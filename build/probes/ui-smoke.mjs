@@ -159,7 +159,7 @@ async function shot(ws, sessionId, name) {
  * file called `02-dashboard-light.png` containing a dark screenshot, and a `theme toggles` check
  * that passed for the wrong reason. Screenshots must be deterministic or they are decoration.
  */
-async function setTheme(ws, sessionId, mode) {
+async function setTheme(ws, sessionId, mode, waitSelector = '.kpi') {
   await evaluate(ws, sessionId, `localStorage.setItem('smarterp.theme', '${mode}'); true`);
   await send(ws, 'Page.reload', {}, sessionId);
   await waitFor(
@@ -168,7 +168,7 @@ async function setTheme(ws, sessionId, mode) {
     `document.documentElement.getAttribute('data-theme') === '${mode}'`,
     `data-theme=${mode}`,
   );
-  await waitFor(ws, sessionId, `!!document.querySelector('.kpi')`, 'dashboard re-render');
+  await waitFor(ws, sessionId, `!!document.querySelector('${waitSelector}')`, `${waitSelector} re-render`);
 }
 
 async function attemptSignIn(ws, sessionId, userName) {
@@ -189,14 +189,14 @@ async function attemptSignIn(ws, sessionId, userName) {
 
   // Wait for EITHER outcome, then report which. Waiting only for success turns "account is
   // locked" into "timed out waiting for the dashboard", a message that sends the next person
-  // looking in entirely the wrong place. Read the <span>, not the whole banner - textContent on
-  // the banner includes the mat-icon ligature ("error_outline").
+  // looking in entirely the wrong place. Read the <span>, not the whole banner - the banner
+  // also contains an inline <svg> icon.
   const deadline = Date.now() + 20_000;
   while (Date.now() < deadline) {
     const state = await evaluate(ws, sessionId, `
       ({
         path: location.pathname,
-        error: document.querySelector('.login__error span')?.textContent?.trim() ?? null
+        error: document.querySelector('.alert span')?.textContent?.trim() ?? null
       })
     `);
     if (state.path === '/dashboard') return { ok: true };
@@ -323,7 +323,50 @@ check(
   await evaluate(ws, sessionId, `!!document.querySelector('input[formcontrolname="userNameOrEmail"]')`),
   'the sign-in form is rendered',
 );
+
+// The split-panel design: brand panel, illustration, social buttons, dynamic copyright.
+check(await evaluate(ws, sessionId, `!!document.querySelector('.panel__art svg')`), 'brand panel illustration renders');
+check(
+  await evaluate(ws, sessionId, `document.querySelectorAll('.social__btn').length === 2`),
+  'Google and Microsoft buttons render',
+);
+
+// The mockup says "© 2024". Shipping a frozen year is a bug, not fidelity.
+const footer = await evaluate(ws, sessionId, `document.querySelector('.form-panel__footer')?.textContent?.trim()`);
+check(footer?.includes(String(new Date().getFullYear())), 'copyright year is bound, not hard-coded', footer);
+
+// Screenshot BEFORE provoking the toast, or the deliverable ships with a snackbar sitting over
+// the card. The artefact must show the page, not the test poking at it.
 await shot(ws, sessionId, '01-login');
+
+// Rendered exactly as designed, but honest on interaction: there is no OAuth in Identity.
+await evaluate(ws, sessionId, `document.querySelectorAll('.social__btn')[0].click()`);
+await sleep(600);
+const toast = await evaluate(ws, sessionId, `document.querySelector('.mat-mdc-snack-bar-label')?.textContent?.trim() ?? ''`);
+check(/not configured/i.test(toast), 'Google button says it is not configured rather than doing nothing', toast);
+
+// Dismiss it, so it does not linger over the next assertion or the next screenshot.
+await evaluate(ws, sessionId, `
+  Array.from(document.querySelectorAll('.mat-mdc-snack-bar-action button, .mdc-snackbar__actions button'))
+    .find(b => /dismiss/i.test(b.textContent))?.click()
+`);
+await sleep(400);
+
+// Dark theme on the login page. The navy brand panel is a FIXED surface - it must not follow the
+// theme, exactly like the collapsed sidebar rail - while the form panel must.
+await setTheme(ws, sessionId, 'dark', 'app-login');
+const panelBg = await evaluate(
+  ws,
+  sessionId,
+  `getComputedStyle(document.querySelector('.panel')).backgroundImage`,
+);
+check(/11, 26, 63/.test(panelBg), 'brand panel keeps its navy gradient in dark theme', panelBg.slice(0, 60));
+check(
+  await evaluate(ws, sessionId, `getComputedStyle(document.querySelector('.form-panel')).backgroundColor !== 'rgb(255, 255, 255)'`),
+  'form panel follows the dark theme',
+);
+await shot(ws, sessionId, '06-login-dark');
+await setTheme(ws, sessionId, 'light', 'app-login');
 
 console.log('');
 console.log('=== 2. Sign in with the seeded admin ======================');
@@ -444,7 +487,47 @@ check(
 );
 
 console.log('');
-console.log('=== 6. Role-based access as `employee` ====================');
+console.log('=== 6. "Remember me" actually does something ==============');
+// Unchecked, the session must live in sessionStorage and die with the tab. A checkbox that
+// changes nothing promises a security property it does not deliver, which is worse than having
+// no checkbox at all.
+await waitFor(ws, sessionId, `!!document.querySelector('app-login')`, 'login form');
+await evaluate(ws, sessionId, `
+  (() => {
+    const box = document.querySelector('input[formcontrolname="rememberMe"]');
+    if (box.checked) box.click();       // dispatches the events Angular's value accessor listens for
+    return box.checked === false;
+  })()
+`);
+await signIn(ws, sessionId, 'admin');
+
+check(
+  await evaluate(ws, sessionId, `sessionStorage.getItem('smarterp.accessToken') !== null`),
+  'unchecked -> token is in sessionStorage',
+);
+check(
+  await evaluate(ws, sessionId, `localStorage.getItem('smarterp.accessToken') === null`),
+  'unchecked -> token is NOT in localStorage',
+);
+
+// Sign out again and leave the box checked, which is the default the next section relies on.
+await evaluate(ws, sessionId, `
+  Array.from(document.querySelectorAll('button'))
+    .find(b => (b.getAttribute('aria-label') || '').includes('Account'))?.click()
+`);
+await sleep(600);
+await evaluate(ws, sessionId, `
+  Array.from(document.querySelectorAll('.mat-mdc-menu-item'))
+    .find(b => b.textContent.includes('Sign out'))?.click()
+`);
+await waitFor(ws, sessionId, `location.pathname === '/login'`, 'back at /login');
+check(
+  await evaluate(ws, sessionId, `sessionStorage.getItem('smarterp.accessToken') === null`),
+  'sign out clears sessionStorage too',
+);
+
+console.log('');
+console.log('=== 7. Role-based access as `employee` ====================');
 // The sidebar hides what the user cannot reach, the guard blocks the route, and the server
 // refuses the request. Three layers, and only the last one is a security control - so this
 // checks the guard actually redirects rather than rendering an empty screen.
@@ -474,7 +557,7 @@ const landedOn = await evaluate(ws, sessionId, `location.pathname`);
 check(landedOn === '/dashboard', 'roleGuard bounces employee off /users back to /dashboard', `landed on ${landedOn}`);
 
 console.log('');
-console.log('=== 7. Console and CSP ====================================');
+console.log('=== 8. Console and CSP ====================================');
 
 // A 429 on the login endpoint is an error we deliberately caused and then handled. Everything
 // else - CSP violations, JS exceptions, failed asset loads - stays fatal.

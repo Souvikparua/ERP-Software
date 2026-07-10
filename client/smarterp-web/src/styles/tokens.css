@@ -156,6 +156,35 @@
   --erp-kpi-profit-bg:      var(--erp-warning-50);
   --erp-kpi-profit-icon:    var(--erp-warning-500);
 
+  /* -----------------------------------------------------------------------
+     Auth screen (login)
+
+     The card floats on a tinted page, so --erp-auth-page-bg is a step cooler
+     than --erp-bg. The left panel is its own navy world and does NOT follow
+     the light/dark theme - exactly like the collapsed sidebar rail - because
+     the gradient and the illustration only work on dark.
+     -------------------------------------------------------------------- */
+  --erp-auth-page-bg:      #eef1f6;
+  --erp-auth-card-radius:  24px;
+
+  --erp-auth-panel-from:   #0b1a3f;
+  --erp-auth-panel-to:     #16295e;
+  --erp-auth-panel-fg:     #ffffff;
+  --erp-auth-panel-muted:  #b9c3d6;
+
+  /* The word "SmartERP" inside the headline. Measured at 4.63:1 on the darkest stop
+     of the panel, so it clears AA (4.5:1) for normal text, not merely the 3:1 that
+     WCAG allows for large text. Gated at 4.5 in contrast-check.ps1. */
+  --erp-auth-accent:       #3b82f6;
+
+  --erp-auth-input-bg:     #ffffff;
+  --erp-auth-input-border: var(--erp-border);
+  --erp-auth-input-icon:   var(--erp-text-subtle);
+
+  /* Decorative only. Never carries text, so exempt from contrast. */
+  --erp-auth-panel-glow:   rgb(59 130 246 / 0.10);
+  --erp-auth-panel-dot:    rgb(255 255 255 / 0.07);
+
   /* Soft circular icons on the secondary stat row (Employees, Customers...) */
   --erp-icon-soft-bg:       var(--erp-primary-50);
   --erp-icon-soft-fg:       var(--erp-primary-600);
@@ -356,6 +385,12 @@
   --erp-navbar-bg:      #131c2e;
   --erp-navbar-fg:      #cbd5e1;
   --erp-navbar-border:  #263349;
+
+  /* Auth: only the page wash and the inputs follow the theme. The navy panel does
+     not - it is a fixed brand surface, like the collapsed sidebar rail. */
+  --erp-auth-page-bg:      #070d1a;
+  --erp-auth-input-bg:     var(--erp-surface-sunken);
+  --erp-auth-input-border: var(--erp-border);
 
   --erp-chart-previous: #475569;
   --erp-chart-grid:     #263349;

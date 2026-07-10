@@ -67,6 +67,27 @@ $pairs = @(
     @{ Name = 'sidebar muted (dark rail)';       Fg = '#94a3b8'; Bg = $darkRail;     Min = 4.5 },
     @{ Name = 'sidebar section (dark rail)';     Fg = '#94a3b8'; Bg = $darkRail;     Min = 4.5 },
 
+    # --- login: navy brand panel --------------------------------------------
+    # The panel is a fixed brand surface in BOTH themes, so it is measured once. Every pair is
+    # checked against the DARKEST gradient stop (#0b1a3f); the lighter stop only helps.
+    @{ Name = 'auth panel heading';              Fg = '#ffffff'; Bg = '#0b1a3f'; Min = 4.5 },
+    @{ Name = 'auth panel lede';                 Fg = '#b9c3d6'; Bg = '#0b1a3f'; Min = 4.5 },
+    @{ Name = 'auth panel brand name';           Fg = '#ffffff'; Bg = '#0b1a3f'; Min = 4.5 },
+    # The accented "SmartERP" inside the 38px bold headline. Assumed 4.30:1 and gated at the 3:1
+    # WCAG allows for large text; MEASURED at 4.63:1, which clears AA for normal text as well.
+    # Gated at 4.5 rather than 3.0, because a threshold set below what the colour actually
+    # achieves lets a future edit darken it silently.
+    @{ Name = 'auth panel accent';               Fg = '#3b82f6'; Bg = '#0b1a3f'; Min = 4.5 },
+    @{ Name = 'auth panel lede on light stop';   Fg = '#b9c3d6'; Bg = '#16295e'; Min = 4.5 },
+
+    # --- login: form panel ---------------------------------------------------
+    @{ Name = 'auth input placeholder';          Fg = '#64748b'; Bg = '#ffffff'; Min = 4.5 },
+    @{ Name = 'auth divider label';              Fg = '#64748b'; Bg = '#ffffff'; Min = 4.5 },
+    @{ Name = 'auth footer copyright';           Fg = '#64748b'; Bg = '#ffffff'; Min = 4.5 },
+    @{ Name = 'auth forgot-password link';       Fg = '#2563eb'; Bg = '#ffffff'; Min = 4.5 },
+    @{ Name = 'white on submit gradient start';  Fg = '#ffffff'; Bg = '#1d4ed8'; Min = 4.5 },
+    @{ Name = 'white on submit gradient end';    Fg = '#ffffff'; Bg = '#2563eb'; Min = 4.5 },
+
     # --- light theme, charts (non-text, 3:1) -------------------------------
     @{ Name = 'chart current line on card';      Fg = '#2563eb'; Bg = $lightSurface; Min = 3.0 },
     @{ Name = 'chart bar on card';               Fg = '#3b82f6'; Bg = $lightSurface; Min = 3.0 },
