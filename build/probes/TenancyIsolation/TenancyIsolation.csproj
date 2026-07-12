@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Proves the tenancy foundation against real SQL Server (the Erp database), in a transaction that
+    always rolls back so it leaves nothing behind:
+
+      * a request scoped to tenant A sees only A's rows, B's only B's;
+      * a tenant-less context (login, seeding) sees every tenant;
+      * SOFT DELETE STILL WORKS after being combined with the tenant filter - the bug this whole
+        design is arranged to avoid, since EF allows only one query filter per entity;
+      * the tenant interceptor stamps TenantId on insert and refuses to change it on update;
+      * role -> permission grants resolve to a user's effective permission set.
+
+        dotnet run (project build/probes/TenancyIsolation)
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>SmartERP.Probes.TenancyIsolation</RootNamespace>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\services\identity\SmartERP.Identity.Infrastructure\SmartERP.Identity.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+
+</Project>

@@ -14,8 +14,14 @@ namespace SmartERP.Identity.Domain.Entities;
 /// <see cref="ChangePassword"/> is the only place that remembers to bump the security stamp. A
 /// public setter on <c>PasswordHash</c> is an invitation to forget the second half.
 /// </para>
+/// <para>
+/// A user belongs to a tenant: the base is <see cref="TenantEntity"/>, so <c>TenantId</c> is stamped
+/// on insert by the tenant interceptor. Login is the one flow that reads users across tenants - the
+/// caller is not yet authenticated and has no tenant - which the global query filter allows by being
+/// inert when no tenant is resolved.
+/// </para>
 /// </remarks>
-public sealed class User : AuditableEntity
+public sealed class User : TenantEntity
 {
     /// <summary>Consecutive failures before the account locks.</summary>
     public const int MaxFailedLoginAttempts = 5;

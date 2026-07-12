@@ -193,6 +193,63 @@ namespace SmartERP.Identity.Infrastructure.Persistence.Migrations
                     b.ToTable("OutboxState", "auth");
                 });
 
+            modelBuilder.Entity("SmartERP.Identity.Domain.Entities.Permission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeletedBy")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("ModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("Module")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(128)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Permissions_Name")
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("Permissions", "auth");
+                });
+
             modelBuilder.Entity("SmartERP.Identity.Domain.Entities.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -306,6 +363,80 @@ namespace SmartERP.Identity.Infrastructure.Persistence.Migrations
                     b.ToTable("Roles", "auth");
                 });
 
+            modelBuilder.Entity("SmartERP.Identity.Domain.Entities.RolePermission", b =>
+                {
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PermissionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("GrantedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("RoleId", "PermissionId");
+
+                    b.HasIndex("PermissionId")
+                        .HasDatabaseName("IX_RolePermissions_PermissionId");
+
+                    b.ToTable("RolePermissions", "auth");
+                });
+
+            modelBuilder.Entity("SmartERP.Identity.Domain.Entities.Tenant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeletedBy")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("ModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Tenants_Code")
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("Tenants", "auth");
+                });
+
             modelBuilder.Entity("SmartERP.Identity.Domain.Entities.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -376,6 +507,9 @@ namespace SmartERP.Identity.Infrastructure.Persistence.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(64)");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("UserName")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -384,9 +518,7 @@ namespace SmartERP.Identity.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
-                        .IsUnique()
-                        .HasDatabaseName("UX_Users_Email")
-                        .HasFilter("[IsDeleted] = 0");
+                        .HasDatabaseName("IX_Users_Email");
 
                     b.HasIndex("EmployeeId")
                         .HasDatabaseName("IX_Users_EmployeeId");
@@ -395,8 +527,16 @@ namespace SmartERP.Identity.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("IX_Users_IsDeleted");
 
                     b.HasIndex("UserName")
+                        .HasDatabaseName("IX_Users_UserName");
+
+                    b.HasIndex("TenantId", "Email")
                         .IsUnique()
-                        .HasDatabaseName("UX_Users_UserName")
+                        .HasDatabaseName("UX_Users_Tenant_Email")
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.HasIndex("TenantId", "UserName")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Users_Tenant_UserName")
                         .HasFilter("[IsDeleted] = 0");
 
                     b.ToTable("Users", "auth");
@@ -502,6 +642,23 @@ namespace SmartERP.Identity.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("SmartERP.Identity.Domain.Entities.RolePermission", b =>
+                {
+                    b.HasOne("SmartERP.Identity.Domain.Entities.Permission", "Permission")
+                        .WithMany()
+                        .HasForeignKey("PermissionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SmartERP.Identity.Domain.Entities.Role", null)
+                        .WithMany("RolePermissions")
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Permission");
+                });
+
             modelBuilder.Entity("SmartERP.Identity.Domain.Entities.UserPreference", b =>
                 {
                     b.HasOne("SmartERP.Identity.Domain.Entities.User", "User")
@@ -534,6 +691,8 @@ namespace SmartERP.Identity.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("SmartERP.Identity.Domain.Entities.Role", b =>
                 {
+                    b.Navigation("RolePermissions");
+
                     b.Navigation("UserRoles");
                 });
 

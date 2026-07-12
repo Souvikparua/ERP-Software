@@ -93,3 +93,28 @@ public abstract class AuditableEntity : BaseEntity, IAuditable, ISoftDeletable
 
     public string? DeletedBy { get; set; }
 }
+
+/// <summary>
+/// An <see cref="AuditableEntity"/> that additionally belongs to a tenant. The base class for every
+/// tenant-owned aggregate root in SmartERP - employees, products, invoices, and so on.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <see cref="TenantId"/> has no public setter. It is stamped once by the tenant interceptor on
+/// insert, from <c>ICurrentTenant</c>, exactly as the audit columns are stamped - never assigned in a
+/// service method. Making it settable would let a caller write a row into another tenant by accident,
+/// which is precisely the failure the shared-database model has to prevent.
+/// </para>
+/// <para>
+/// EF still populates it: the interceptor writes through the change-tracker entry (the backing field),
+/// and materialisation uses the private setter. The domain simply cannot reassign it.
+/// </para>
+/// </remarks>
+public abstract class TenantEntity : AuditableEntity, ITenantScoped
+{
+    protected TenantEntity() { }
+
+    protected TenantEntity(Guid id) : base(id) { }
+
+    public Guid TenantId { get; private set; }
+}

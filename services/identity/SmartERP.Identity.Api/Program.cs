@@ -42,6 +42,7 @@ try
     // ---------------------------------------------------------------------------------------
     builder.Services.AddHttpContextAccessor();
     builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
+    builder.Services.AddScoped<ICurrentTenant, HttpCurrentTenant>();
 
     builder.Services.AddIdentityApplication();
     builder.Services.AddIdentityInfrastructure(builder.Configuration, environmentName);

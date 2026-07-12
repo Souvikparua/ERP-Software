@@ -39,6 +39,12 @@ public sealed class JwtTokenService : ITokenService
         var claims = new List<Claim>
         {
             new(ErpClaimTypes.UserId, user.Id.ToString()),
+
+            // The tenant the user belongs to. Every downstream service reads this to scope its
+            // queries, so it must be on the token from the moment of login - a request whose token
+            // carries no tenant would be treated as tenant-less and see nothing.
+            new(ErpClaimTypes.TenantId, user.TenantId.ToString()),
+
             new(ErpClaimTypes.UserName, user.UserName),
             new(ErpClaimTypes.Email, user.Email),
             new(ErpClaimTypes.FullName, user.FullName),

@@ -38,6 +38,7 @@ public static class DependencyInjection
 
         // ---- Persistence ---------------------------------------------------------------------
         services.AddScoped<AuditingInterceptor>();
+        services.AddScoped<TenantInterceptor>();
 
         var connectionString = configuration.GetConnectionString("IdentityDb")
             ?? throw new InvalidOperationException(
@@ -57,7 +58,9 @@ public static class DependencyInjection
                 sql.CommandTimeout(30);
             });
 
-            options.AddInterceptors(sp.GetRequiredService<AuditingInterceptor>());
+            options.AddInterceptors(
+                sp.GetRequiredService<AuditingInterceptor>(),
+                sp.GetRequiredService<TenantInterceptor>());
 
             // Query splitting off by default: Identity's includes are shallow (user -> roles), and a
             // split query here would cost two round trips to save a small cartesian product.

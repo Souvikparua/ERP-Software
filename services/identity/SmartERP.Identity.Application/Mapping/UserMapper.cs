@@ -32,6 +32,9 @@ public static partial class UserMapper
     /// </summary>
     [MapperIgnoreSource(nameof(User.PasswordHash))]
     [MapperIgnoreSource(nameof(User.SecurityStamp))]
+    // Not on the DTO: the admin screen only ever lists the caller's own tenant, so TenantId would be
+    // the same value on every row. A cross-tenant super-admin view would add it back deliberately.
+    [MapperIgnoreSource(nameof(User.TenantId))]
     [MapperIgnoreSource(nameof(User.UserRoles))]
     [MapperIgnoreSource(nameof(User.RefreshTokens))]
     [MapperIgnoreSource(nameof(User.DomainEvents))]

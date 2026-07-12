@@ -21,6 +21,7 @@ namespace SmartERP.Identity.Domain.Entities;
 public sealed class Role : AuditableEntity
 {
     private readonly List<UserRole> _userRoles = [];
+    private readonly List<RolePermission> _rolePermissions = [];
 
     /// <summary>EF Core materialisation constructor. Do not call.</summary>
     private Role() { }
@@ -42,6 +43,9 @@ public sealed class Role : AuditableEntity
 
     public IReadOnlyCollection<UserRole> UserRoles => _userRoles.AsReadOnly();
 
+    /// <summary>The permissions this role holds. A role's effective rights are the union of these.</summary>
+    public IReadOnlyCollection<RolePermission> RolePermissions => _rolePermissions.AsReadOnly();
+
     /// <summary>
     /// Creates a seeded role with a deterministic id.
     /// </summary>
@@ -60,5 +64,53 @@ public sealed class Role : AuditableEntity
         }
 
         return new Role(id, name, description);
+    }
+
+    /// <summary>Grants a permission to this role. Idempotent - granting a held permission is a no-op.</summary>
+    public void Grant(Guid permissionId, DateTime utcNow)
+    {
+        if (permissionId == Guid.Empty)
+        {
+            throw new ArgumentException("Permission id cannot be empty.", nameof(permissionId));
+        }
+
+        if (_rolePermissions.Any(rp => rp.PermissionId == permissionId))
+        {
+            return;
+        }
+
+        _rolePermissions.Add(new RolePermission(Id, permissionId, utcNow));
+    }
+
+    /// <summary>Revokes a permission. Idempotent - revoking one not held is a no-op.</summary>
+    public void Revoke(Guid permissionId) =>
+        _rolePermissions.RemoveAll(rp => rp.PermissionId == permissionId);
+
+    /// <summary>
+    /// Replaces this role's permissions with <paramref name="permissionIds"/> wholesale.
+    /// </summary>
+    /// <remarks>
+    /// Add/remove rather than clear-and-re-add, so unchanged grants keep their original
+    /// <c>GrantedAtUtc</c> - the audit trail should say when a permission was first granted, not when
+    /// the matrix was last saved. Used by the seeder and by the permission-management screen.
+    /// </remarks>
+    public void SetPermissions(IEnumerable<Guid> permissionIds, DateTime utcNow)
+    {
+        ArgumentNullException.ThrowIfNull(permissionIds);
+
+        var target = permissionIds.Where(id => id != Guid.Empty).ToHashSet();
+        var current = _rolePermissions.Select(rp => rp.PermissionId).ToHashSet();
+
+        if (target.SetEquals(current))
+        {
+            return;
+        }
+
+        _rolePermissions.RemoveAll(rp => !target.Contains(rp.PermissionId));
+
+        foreach (var permissionId in target.Where(id => !current.Contains(id)))
+        {
+            _rolePermissions.Add(new RolePermission(Id, permissionId, utcNow));
+        }
     }
 }

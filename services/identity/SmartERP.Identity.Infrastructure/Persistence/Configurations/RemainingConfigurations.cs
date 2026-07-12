@@ -26,9 +26,89 @@ public sealed class RoleConfiguration : IEntityTypeConfiguration<Role>
             .HasFilter("[IsDeleted] = 0")
             .HasDatabaseName("UX_Roles_NormalisedName");
 
+        builder.HasMany(r => r.RolePermissions)
+            .WithOne()
+            .HasForeignKey(rp => rp.RoleId)
+            .OnDelete(DeleteBehavior.Cascade);
+
         builder.Ignore(r => r.DomainEvents);
         builder.Metadata.FindNavigation(nameof(Role.UserRoles))!
             .SetPropertyAccessMode(PropertyAccessMode.Field);
+        builder.Metadata.FindNavigation(nameof(Role.RolePermissions))!
+            .SetPropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+public sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
+{
+    public void Configure(EntityTypeBuilder<Tenant> builder)
+    {
+        builder.ToTable("Tenants");
+        builder.HasKey(t => t.Id);
+        builder.Property(t => t.Id).ValueGeneratedNever();
+
+        builder.Property(t => t.Name).IsRequired().HasMaxLength(128);
+        builder.Property(t => t.Code).IsRequired().HasMaxLength(32).IsUnicode(false);
+        builder.Property(t => t.IsActive).HasDefaultValue(true);
+        builder.Property(t => t.CreatedBy).HasMaxLength(128);
+        builder.Property(t => t.ModifiedBy).HasMaxLength(128);
+        builder.Property(t => t.DeletedBy).HasMaxLength(128);
+
+        builder.HasIndex(t => t.Code)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0")
+            .HasDatabaseName("UX_Tenants_Code");
+
+        builder.Ignore(t => t.DomainEvents);
+    }
+}
+
+public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permission>
+{
+    public void Configure(EntityTypeBuilder<Permission> builder)
+    {
+        builder.ToTable("Permissions");
+        builder.HasKey(p => p.Id);
+        builder.Property(p => p.Id).ValueGeneratedNever();
+
+        // All ASCII identifiers; IsUnicode(false) keeps the unique index compact.
+        builder.Property(p => p.Module).IsRequired().HasMaxLength(64).IsUnicode(false);
+        builder.Property(p => p.Action).IsRequired().HasMaxLength(32).IsUnicode(false);
+        builder.Property(p => p.Name).IsRequired().HasMaxLength(128).IsUnicode(false);
+        builder.Property(p => p.CreatedBy).HasMaxLength(128);
+        builder.Property(p => p.ModifiedBy).HasMaxLength(128);
+        builder.Property(p => p.DeletedBy).HasMaxLength(128);
+
+        // The catalogue is global and every permission name is unique. Filtered on IsDeleted so a
+        // retired permission's name could be reintroduced later.
+        builder.HasIndex(p => p.Name)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0")
+            .HasDatabaseName("UX_Permissions_Name");
+
+        builder.Ignore(p => p.DomainEvents);
+    }
+}
+
+public sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RolePermission>
+{
+    public void Configure(EntityTypeBuilder<RolePermission> builder)
+    {
+        builder.ToTable("RolePermissions");
+
+        // Composite key: the database refuses to grant a role the same permission twice.
+        builder.HasKey(rp => new { rp.RoleId, rp.PermissionId });
+
+        builder.Property(rp => rp.GrantedAtUtc).IsRequired();
+
+        builder.HasOne(rp => rp.Permission)
+            .WithMany()
+            .HasForeignKey(rp => rp.PermissionId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Resolving "what can this role do" walks role -> grants -> permission; the composite key
+        // leads with RoleId, and this index serves the reverse ("who has this permission").
+        builder.HasIndex(rp => rp.PermissionId).HasDatabaseName("IX_RolePermissions_PermissionId");
     }
 }
 

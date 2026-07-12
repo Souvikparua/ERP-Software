@@ -14,6 +14,17 @@ public static class ErpClaimTypes
     /// <summary>The user's <c>Guid</c> id. Standard <c>sub</c>.</summary>
     public const string UserId = "sub";
 
+    /// <summary>
+    /// The tenant the user belongs to. Every authenticated request carries it, and it is enforced
+    /// server-side by the global query filter - never trusted from a request body.
+    /// </summary>
+    /// <remarks>
+    /// Short <c>tid</c>, not <c>tenant_id</c>: this claim rides on every request to every service, so
+    /// the bytes matter. Permissions are deliberately NOT a claim - a user with a dozen modules would
+    /// blow the token size, so permissions are resolved server-side from the user's roles instead.
+    /// </remarks>
+    public const string TenantId = "tid";
+
     /// <summary>Login name. Standard-ish <c>preferred_username</c>, shortened.</summary>
     public const string UserName = "uname";
 

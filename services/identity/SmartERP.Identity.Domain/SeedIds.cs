@@ -19,6 +19,17 @@ namespace SmartERP.Identity.Domain;
 /// </remarks>
 public static class SeedIds
 {
+    /// <summary>
+    /// The default tenant every seeded row belongs to, and the tenant a single-company deployment
+    /// runs as until more are created.
+    /// </summary>
+    public static class Tenants
+    {
+        public static readonly Guid Default = new("c1d2e3f4-0001-4a5b-9c6d-000000000001");
+        public const string DefaultName = "SmartERP Headquarters";
+        public const string DefaultCode = "hq";
+    }
+
     /// <summary>Deterministic ids for the five seeded roles.</summary>
     public static class Roles
     {

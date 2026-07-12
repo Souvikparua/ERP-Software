@@ -15,6 +15,9 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         // fine clustered index: inserts append rather than splitting pages mid-index.
         builder.Property(u => u.Id).ValueGeneratedNever();
 
+        // Stamped by the TenantInterceptor on insert; the global query filter scopes every read to it.
+        builder.Property(u => u.TenantId).IsRequired();
+
         builder.Property(u => u.UserName).IsRequired().HasMaxLength(64);
         builder.Property(u => u.Email).IsRequired().HasMaxLength(256);
         builder.Property(u => u.FullName).IsRequired().HasMaxLength(128);
@@ -31,20 +34,24 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.ModifiedBy).HasMaxLength(128);
         builder.Property(u => u.DeletedBy).HasMaxLength(128);
 
-        // Filtered unique indexes. The filter excludes soft-deleted rows, so a username can be
-        // reused after the original account is deleted - which a plain unique index would forbid
-        // forever, on a row nobody can see.
-        builder.HasIndex(u => u.UserName)
+        // Uniqueness is now PER TENANT. The same login name may exist in two companies, so the unique
+        // key is (TenantId, UserName), not UserName alone. TenantId leads the index, so it also serves
+        // the global tenant filter's `WHERE TenantId = @t` scans. The filter still excludes
+        // soft-deleted rows, so a name frees up for reuse within its tenant once the account is deleted.
+        builder.HasIndex(u => new { u.TenantId, u.UserName })
             .IsUnique()
             .HasFilter("[IsDeleted] = 0")
-            .HasDatabaseName("UX_Users_UserName");
+            .HasDatabaseName("UX_Users_Tenant_UserName");
 
-        builder.HasIndex(u => u.Email)
+        builder.HasIndex(u => new { u.TenantId, u.Email })
             .IsUnique()
             .HasFilter("[IsDeleted] = 0")
-            .HasDatabaseName("UX_Users_Email");
+            .HasDatabaseName("UX_Users_Tenant_Email");
 
-        // Login resolves a user by name OR email; both indexes above serve it.
+        // Login resolves a user by name OR email BEFORE a tenant is known, so it queries across
+        // tenants; these non-unique indexes serve that cross-tenant lookup.
+        builder.HasIndex(u => u.UserName).HasDatabaseName("IX_Users_UserName");
+        builder.HasIndex(u => u.Email).HasDatabaseName("IX_Users_Email");
         builder.HasIndex(u => u.EmployeeId).HasDatabaseName("IX_Users_EmployeeId");
         builder.HasIndex(u => u.IsDeleted).HasDatabaseName("IX_Users_IsDeleted");
 

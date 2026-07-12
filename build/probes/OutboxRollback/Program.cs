@@ -59,6 +59,10 @@ builder.Logging.SetMinimumLevel(LogLevel.Warning);
 
 builder.Services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
 builder.Services.AddSingleton<ICurrentUser, ProbeCurrentUser>();
+// IdentityDbContext now takes ICurrentTenant for its global tenant filter. This probe is about the
+// outbox, not tenancy, so a tenant-less stub is exactly right - the outbox tables are not
+// tenant-scoped, and a null tenant leaves the filter inert.
+builder.Services.AddSingleton<ICurrentTenant, ProbeCurrentTenant>();
 
 builder.Services.AddDbContext<IdentityDbContext>(o =>
     o.UseSqlServer(settings["ConnectionStrings:IdentityDb"]!,
@@ -267,6 +271,12 @@ static Dictionary<string, string> LoadDotEnv(string path)
     }
 
     return result;
+}
+
+/// <summary>No request, so no tenant. The outbox tables are not tenant-scoped anyway.</summary>
+internal sealed class ProbeCurrentTenant : CurrentTenantBase
+{
+    protected override Guid? ResolveFromContext() => null;
 }
 
 /// <summary>No HTTP request here, so there is no current user. Same as a MassTransit consumer.</summary>
