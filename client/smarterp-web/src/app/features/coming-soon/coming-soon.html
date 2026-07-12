@@ -1,0 +1,26 @@
+<div class="soon">
+  <div class="soon__card">
+    <div class="soon__icon" aria-hidden="true">
+      <mat-icon>rocket_launch</mat-icon>
+    </div>
+
+    @if (group()) {
+      <p class="soon__group">{{ group() }}</p>
+    }
+    <h1 class="soon__title">{{ title() }}</h1>
+
+    <p class="soon__lead">
+      This module is on the SmartERP roadmap and is being built. The screen is not live yet.
+    </p>
+
+    <div class="soon__badge">
+      <mat-icon aria-hidden="true">schedule</mat-icon>
+      <span>Coming soon</span>
+    </div>
+
+    <p class="soon__note">
+      The navigation, the tenancy spine and the permission matrix it will use already exist —
+      each module lights up here as its service ships.
+    </p>
+  </div>
+</div>

@@ -20,55 +20,77 @@
     </div>
 
     <nav class="sidebar__nav" aria-label="Main navigation">
-      @for (section of sections(); track section.title) {
-        <div class="sidebar__section">
-          @if (!isCollapsed()) {
-            <h2 class="sidebar__section-title">{{ section.title }}</h2>
-          } @else {
-            <hr class="sidebar__section-rule" />
-          }
-
-          <ul class="sidebar__list">
-            @for (item of section.items; track trackByRoute($index, item)) {
-              <li>
-                @if (item.disabled) {
-                  <!--
-                    Rendered, greyed, not navigable. The service behind it is a project
-                    skeleton. Hiding it would be less honest; linking it would 404.
-                  -->
-                  <span
-                    class="sidebar__link sidebar__link--disabled"
-                    [matTooltip]="isCollapsed() ? item.label + ' — not built yet' : 'Not built yet'"
-                    matTooltipPosition="right"
-                    aria-disabled="true">
-                    <mat-icon class="sidebar__icon" aria-hidden="true">{{ item.icon }}</mat-icon>
-                    @if (!isCollapsed()) {
-                      <span class="sidebar__label">{{ item.label }}</span>
-                      <mat-icon class="sidebar__chev" aria-hidden="true">schedule</mat-icon>
-                    }
-                  </span>
-                } @else {
-                  <a
-                    class="sidebar__link"
-                    [routerLink]="item.route"
-                    routerLinkActive="sidebar__link--active"
-                    [matTooltip]="isCollapsed() ? item.label : ''"
-                    matTooltipPosition="right"
-                    (click)="closeMobileNav()">
-                    <mat-icon class="sidebar__icon" aria-hidden="true">{{ item.icon }}</mat-icon>
-                    @if (!isCollapsed()) {
-                      <span class="sidebar__label">{{ item.label }}</span>
-                    }
-                    @if (item.badge) {
-                      <span class="sidebar__badge">{{ item.badge }}</span>
-                    }
-                  </a>
+      <ul class="nav">
+        @for (entry of nav(); track trackByLabel($index, entry)) {
+          <li class="nav__item">
+            @if (entry.children) {
+              <!-- A collapsible group. The header is a button, not a link - it opens the section. -->
+              <button
+                type="button"
+                class="nav__row nav__group"
+                [class.nav__row--active]="isGroupActive(entry)"
+                [attr.aria-expanded]="isExpanded(entry)"
+                [matTooltip]="isCollapsed() ? entry.label : ''"
+                matTooltipPosition="right"
+                (click)="toggleGroup(entry)">
+                <mat-icon class="nav__icon" aria-hidden="true">{{ entry.icon }}</mat-icon>
+                @if (!isCollapsed()) {
+                  <span class="nav__label">{{ entry.label }}</span>
+                  <mat-icon class="nav__chev" [class.nav__chev--open]="isExpanded(entry)" aria-hidden="true">
+                    expand_more
+                  </mat-icon>
                 }
-              </li>
+              </button>
+
+              @if (isExpanded(entry) && !isCollapsed()) {
+                <ul class="nav__children">
+                  @for (child of entry.children; track child.path) {
+                    <li>
+                      <a
+                        class="nav__child"
+                        [routerLink]="'/' + child.path"
+                        routerLinkActive="nav__child--active"
+                        (click)="closeMobileNav()">
+                        <span class="nav__dot" aria-hidden="true"></span>
+                        <span class="nav__child-label">{{ child.label }}</span>
+                      </a>
+                    </li>
+                  }
+                </ul>
+              }
+            } @else {
+              <!-- A direct link: Dashboard, Notifications, Messages, AI Assistant, Audit Logs. -->
+              <a
+                class="nav__row"
+                [routerLink]="'/' + entry.path"
+                routerLinkActive="nav__row--active"
+                [matTooltip]="isCollapsed() ? entry.label : ''"
+                matTooltipPosition="right"
+                (click)="closeMobileNav()">
+                <mat-icon class="nav__icon" aria-hidden="true">{{ entry.icon }}</mat-icon>
+                @if (!isCollapsed()) {
+                  <span class="nav__label">{{ entry.label }}</span>
+                }
+              </a>
             }
-          </ul>
-        </div>
-      }
+          </li>
+        }
+
+        <!-- Logout closes the list, matching the sidebar spec. It is an action, not a route. -->
+        <li class="nav__item nav__item--logout">
+          <button
+            type="button"
+            class="nav__row nav__row--logout"
+            [matTooltip]="isCollapsed() ? 'Logout' : ''"
+            matTooltipPosition="right"
+            (click)="logout()">
+            <mat-icon class="nav__icon" aria-hidden="true">logout</mat-icon>
+            @if (!isCollapsed()) {
+              <span class="nav__label">Logout</span>
+            }
+          </button>
+        </li>
+      </ul>
     </nav>
 
     <!-- Profile card pinned to the sidebar footer, as in the mockup. -->

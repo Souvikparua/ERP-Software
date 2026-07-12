@@ -418,19 +418,31 @@ check(cardBg === '12px', 'global stylesheet applied (.erp-card radius = 12px)', 
 const navLabels = await evaluate(
   ws,
   sessionId,
-  `Array.from(document.querySelectorAll('.sidebar__label')).map(e => e.textContent.trim())`,
+  `Array.from(document.querySelectorAll('.nav__label')).map(e => e.textContent.trim())`,
 );
-console.log(`         sidebar: ${navLabels.join(', ')}`);
-check(navLabels.includes('Users & Roles'), 'admin sees the Users & Roles item');
+console.log(`         sidebar groups (${navLabels.length}): ${navLabels.join(', ')}`);
+check(navLabels.includes('User Management'), 'admin sees the User Management group');
+check(
+  navLabels.includes('Human Resources') && navLabels.includes('Inventory') && navLabels.includes('Finance'),
+  'admin sees the full module structure, not a two-item stub',
+  `${navLabels.length} groups`,
+);
 
 await setTheme(ws, sessionId, 'light');
 await shot(ws, sessionId, '02-dashboard-light');
 
 console.log('');
 console.log('=== 3. Users screen loads from the real API ===============');
+// Users now lives under the "User Management" accordion group. Expand it, then click the child -
+// this exercises the accordion as well as the navigation.
 await evaluate(ws, sessionId, `
-  Array.from(document.querySelectorAll('.sidebar__link'))
-    .find(a => a.textContent.includes('Users'))?.click()
+  Array.from(document.querySelectorAll('.nav__row'))
+    .find(b => b.textContent.includes('User Management'))?.click()
+`);
+await sleep(300);
+await evaluate(ws, sessionId, `
+  Array.from(document.querySelectorAll('.nav__child'))
+    .find(a => a.textContent.trim() === 'Users')?.click()
 `);
 await waitFor(ws, sessionId, `location.pathname === '/users'`, 'navigation to /users');
 
@@ -452,10 +464,23 @@ check(
 await shot(ws, sessionId, '03-users');
 
 console.log('');
+console.log('=== 3b. An unbuilt module lands on Coming Soon, never a 404 ===');
+// The whole point of showing the full sidebar: a not-yet-built route must land somewhere graceful.
+await send(ws, 'Page.navigate', { url: `${WEB}/hr/employees` }, sessionId);
+await waitFor(ws, sessionId, `!!document.querySelector('.soon__title')`, 'coming-soon page');
+const soonTitle = await evaluate(ws, sessionId, `document.querySelector('.soon__title')?.textContent?.trim()`);
+check(soonTitle === 'Employees', 'unbuilt /hr/employees renders the Coming Soon page for "Employees"', soonTitle);
+check(
+  await evaluate(ws, sessionId, `location.pathname === '/hr/employees'`),
+  'the URL is the real feature path, not a 404 redirect',
+);
+await shot(ws, sessionId, '07-coming-soon');
+
+console.log('');
 console.log('=== 4. Theme toggle flips data-theme ======================');
 // Back to the dashboard, in a KNOWN light state, so the assertion below is not a coin flip.
 await evaluate(ws, sessionId, `
-  Array.from(document.querySelectorAll('.sidebar__link'))
+  Array.from(document.querySelectorAll('.nav__row'))
     .find(a => a.textContent.includes('Dashboard'))?.click()
 `);
 await waitFor(ws, sessionId, `location.pathname === '/dashboard'`, 'back to dashboard');
@@ -545,10 +570,11 @@ check(true, 'employee signs in');
 const employeeNav = await evaluate(
   ws,
   sessionId,
-  `Array.from(document.querySelectorAll('.sidebar__label')).map(e => e.textContent.trim())`,
+  `Array.from(document.querySelectorAll('.nav__label')).map(e => e.textContent.trim())`,
 );
-console.log(`         sidebar: ${employeeNav.join(', ')}`);
-check(!employeeNav.includes('Users & Roles'), 'sidebar hides Users & Roles from employee');
+console.log(`         sidebar groups: ${employeeNav.join(', ')}`);
+check(!employeeNav.includes('User Management'), 'sidebar hides the admin-only User Management group from employee');
+check(!employeeNav.includes('Settings'), 'sidebar hides Settings from employee');
 check(employeeNav.includes('Dashboard'), 'employee still sees the Dashboard');
 
 // Theme survives sign-out on purpose - it is a device preference, not session state - so force

@@ -60,45 +60,43 @@
   padding: var(--erp-space-2) var(--erp-space-3);
 }
 
-.sidebar__section + .sidebar__section {
-  margin-top: var(--erp-space-5);
-}
-
-.sidebar__section-title {
-  padding: 0 var(--erp-space-3);
-  margin-bottom: var(--erp-space-2);
-  font-size: 11px;
-  font-weight: var(--erp-weight-semibold);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--erp-sidebar-section-fg);
-}
-
-.sidebar__section-rule {
-  border: 0;
-  border-top: 1px solid var(--erp-sidebar-border);
-  margin: var(--erp-space-3) var(--erp-space-2);
-}
-
-.sidebar__list {
+// -----------------------------------------------------------------------------
+// Accordion navigation
+// -----------------------------------------------------------------------------
+.nav {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  gap: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
 }
 
-.sidebar__link {
+.nav__item--logout {
+  margin-top: var(--erp-space-2);
+  padding-top: var(--erp-space-2);
+  border-top: 1px solid var(--erp-sidebar-border);
+}
+
+// A row is either a group header (button) or a direct link (anchor). Shared base so they are
+// pixel-identical whichever element they render as.
+.nav__row {
+  width: 100%;
   display: flex;
   align-items: center;
   gap: var(--erp-space-3);
   padding: 9px var(--erp-space-3);
+  border: 0;
   border-radius: var(--erp-radius-md);
+  background: transparent;
   color: var(--erp-sidebar-fg);
+  font: inherit;
   font-size: var(--erp-text-base);
   font-weight: var(--erp-weight-medium);
+  text-align: left;
   text-decoration: none;
   white-space: nowrap;
+  cursor: pointer;
   transition: background var(--erp-duration-fast) var(--erp-ease);
 
   &:hover {
@@ -107,51 +105,106 @@
   }
 }
 
-.sidebar__link--active {
+.nav__row--active {
   background: var(--erp-sidebar-active-bg);
   color: var(--erp-sidebar-active-fg);
 
   &:hover { background: var(--erp-sidebar-active-bg); }
 }
 
-.sidebar__link--disabled {
-  color: var(--erp-text-disabled);
-  cursor: not-allowed;
+.nav__row--logout {
+  color: var(--erp-danger-text);
 
-  &:hover { background: transparent; }
+  &:hover { background: var(--erp-danger-50); }
 }
 
-.sidebar__icon {
+.sidebar--dark .nav__row--logout:hover {
+  background: rgb(239 68 68 / 0.14);
+}
+
+.nav__icon {
   flex: none;
   font-size: 20px;
   width: 20px;
   height: 20px;
 }
 
-.sidebar__label {
+.nav__label {
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.sidebar__chev {
-  font-size: 16px;
-  width: 16px;
-  height: 16px;
-  opacity: 0.5;
+.nav__chev {
+  flex: none;
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  opacity: 0.55;
+  transition: transform var(--erp-duration-fast) var(--erp-ease);
 }
 
-.sidebar__badge {
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: var(--erp-radius-pill);
-  background: var(--erp-danger);
-  color: #fff;
-  font-size: 11px;
+.nav__chev--open {
+  transform: rotate(180deg);
+}
+
+// The children revealed under an open group.
+.nav__children {
+  list-style: none;
+  margin: 1px 0 var(--erp-space-2);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.nav__child {
+  display: flex;
+  align-items: center;
+  gap: var(--erp-space-3);
+  // Indented so the label sits under the group's label, not its icon.
+  padding: 7px var(--erp-space-3) 7px 30px;
+  border-radius: var(--erp-radius-md);
+  color: var(--erp-sidebar-fg-muted);
+  font-size: var(--erp-text-sm);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background var(--erp-duration-fast) var(--erp-ease),
+              color var(--erp-duration-fast) var(--erp-ease);
+
+  &:hover {
+    background: var(--erp-sidebar-hover-bg);
+    color: var(--erp-sidebar-fg);
+    text-decoration: none;
+  }
+}
+
+.nav__child--active {
+  color: var(--erp-primary-text);
   font-weight: var(--erp-weight-semibold);
-  line-height: 18px;
-  text-align: center;
+  background: var(--erp-sidebar-hover-bg);
+
+  .nav__dot { background: var(--erp-primary); }
+}
+
+.nav__dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--erp-border-strong);
+}
+
+.nav__child-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// Collapsed 72px rail: centre the group/link icons, hide everything else.
+.shell--collapsed .nav__row {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
 }
 
 .sidebar__footer {
