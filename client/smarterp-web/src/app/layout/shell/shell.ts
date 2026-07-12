@@ -40,16 +40,25 @@ export class ShellComponent {
   readonly isMobileOpen = signal(false);
 
   /**
-   * Sections with items the current user may not see removed, and sections that end up
-   * empty dropped entirely - otherwise an `Employee` sees a "Modules" heading with nothing
-   * under it.
+   * The navigation the current user actually sees.
+   *
+   * Two filters, then empty sections are dropped:
+   *  - `disabled` items (modules whose service is still a skeleton) are hidden entirely. Showing a
+   *    real product's nav pointing at pages that do not exist looks broken, not honest - a greyed
+   *    "not built yet" row reads as a bug to anyone who did not write it. A module reappears the
+   *    moment its `disabled` flag is removed in nav-items.ts, which is the one edit each new module
+   *    makes to light up its sidebar entry.
+   *  - items the user's roles do not grant are removed, so an `Employee` never sees a "Modules"
+   *    heading with nothing under it.
    */
   readonly sections = computed<NavSection[]>(() => {
     const roles = this.auth.roles();
 
     return NAV_SECTIONS.map((section) => ({
       ...section,
-      items: section.items.filter((item) => !item.roles || item.roles.some((r) => roles.includes(r))),
+      items: section.items.filter(
+        (item) => !item.disabled && (!item.roles || item.roles.some((r) => roles.includes(r))),
+      ),
     })).filter((section) => section.items.length > 0);
   });
 

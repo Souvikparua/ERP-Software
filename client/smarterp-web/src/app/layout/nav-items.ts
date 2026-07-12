@@ -7,7 +7,11 @@ export interface NavItem {
   /** Undefined means every authenticated user sees it. */
   roles?: ErpRole[];
   badge?: number;
-  /** Rendered but not navigable. Used for modules that are not built yet. */
+  /**
+   * The module's service is still a skeleton. HIDDEN from the sidebar (see ShellComponent.sections),
+   * not rendered greyed out - a nav entry pointing at a page that 404s reads as a bug. Remove this
+   * flag when the module is built and its route exists, and the entry lights up.
+   */
   disabled?: boolean;
 }
 
@@ -23,9 +27,9 @@ export interface NavSection {
  * a courtesy, not a control: the guard blocks the route and the controller blocks the request.
  * If those two disagree with this list, THIS list is the one that is wrong.
  *
- * `disabled: true` marks modules whose service is a project skeleton. Rendering them greyed out
- * is more honest than hiding them - the user can see what the product will be, and clicking one
- * cannot fail with a 404 they have to interpret.
+ * `disabled: true` marks modules whose service is still a project skeleton. They are HIDDEN until
+ * built, not shown greyed - a sidebar full of dead "not built yet" rows looks broken. The list below
+ * stays as the roadmap in code; each module deletes its own `disabled` flag when it ships.
  */
 export const NAV_SECTIONS: NavSection[] = [
   {
