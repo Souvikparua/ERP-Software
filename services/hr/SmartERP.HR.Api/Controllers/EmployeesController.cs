@@ -29,6 +29,14 @@ public sealed class EmployeesController : ControllerBase
         return Ok(ApiResponse<PagedResult<EmployeeDto>>.Ok(page));
     }
 
+    /// <summary>
+    /// Aggregate HR counts for the dashboard. Authenticated-only, NOT gated by employees:view:
+    /// company headcount is a figure any signed-in user may see, and it exposes no per-record data.
+    /// </summary>
+    [HttpGet("summary")]
+    public async Task<ActionResult<ApiResponse<HrSummaryDto>>> Summary(CancellationToken ct) =>
+        Ok(ApiResponse<HrSummaryDto>.Ok(await _employees.GetSummaryAsync(ct)));
+
     [HttpGet("{id:guid}")]
     [RequirePermission(ErpModules.Employees, ErpActions.View)]
     public async Task<ActionResult<ApiResponse<EmployeeDto>>> GetById(Guid id, CancellationToken ct) =>

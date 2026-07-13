@@ -11,6 +11,7 @@ namespace SmartERP.HR.Application.Services;
 public interface IEmployeeService
 {
     Task<PagedResult<EmployeeDto>> GetPagedAsync(EmployeeQuery query, CancellationToken ct = default);
+    Task<HrSummaryDto> GetSummaryAsync(CancellationToken ct = default);
     Task<EmployeeDto> GetByIdAsync(Guid id, CancellationToken ct = default);
     Task<EmployeeDto> CreateAsync(CreateEmployeeRequest request, CancellationToken ct = default);
     Task<EmployeeDto> UpdateAsync(Guid id, UpdateEmployeeRequest request, CancellationToken ct = default);
@@ -92,6 +93,20 @@ public sealed class EmployeeService : IEmployeeService
 
         var items = employees.Select(EmployeeMapper.ToDto).ToArray();
         return new PagedResult<EmployeeDto>(items, total, p.PageNumber, p.PageSize);
+    }
+
+    public async Task<HrSummaryDto> GetSummaryAsync(CancellationToken ct = default)
+    {
+        // All counts are scoped to the caller's tenant by the global query filter.
+        var employees = _employees.Query();
+
+        return new HrSummaryDto
+        {
+            TotalEmployees = await employees.CountAsync(ct),
+            ActiveEmployees = await employees.CountAsync(e => e.Status == EmploymentStatus.Active, ct),
+            OnLeaveEmployees = await employees.CountAsync(e => e.Status == EmploymentStatus.OnLeave, ct),
+            TotalDepartments = await _departments.Query().CountAsync(ct),
+        };
     }
 
     public async Task<EmployeeDto> GetByIdAsync(Guid id, CancellationToken ct = default)

@@ -155,7 +155,7 @@ async function shot(ws, sessionId, name) {
  * file called `02-dashboard-light.png` containing a dark screenshot, and a `theme toggles` check
  * that passed for the wrong reason. Screenshots must be deterministic or they are decoration.
  */
-async function setTheme(ws, sessionId, mode, waitSelector = '.kpi') {
+async function setTheme(ws, sessionId, mode, waitSelector = '.stat-grid .stat') {
   await evaluate(ws, sessionId, `localStorage.setItem('smarterp.theme', '${mode}'); true`);
   await send(ws, 'Page.reload', {}, sessionId);
   await waitFor(
@@ -381,20 +381,33 @@ await signIn(ws, sessionId, 'admin');
 await waitFor(ws, sessionId, `location.pathname === '/dashboard'`, 'navigation to /dashboard', 20_000);
 check(true, 'login succeeds and routes to /dashboard');
 
+// The dashboard now shows REAL figures from the live HR service, not fabricated KPIs. The summary
+// loads asynchronously - skeleton cards render first - so wait for the real value, not just the
+// four .stat elements (which the loading skeletons also are).
+const firstStat = await waitFor(
+  ws, sessionId,
+  `(() => { const el = document.querySelector('.stat:not(.stat--loading) .stat__value'); return el ? el.textContent.trim() : ''; })()`,
+  'live stat value from the HR summary',
+);
+console.log(`         Total Employees: ${firstStat}`);
 check(
-  await waitFor(ws, sessionId, `document.querySelectorAll('.kpi').length === 4`, 'four KPI cards'),
-  'four KPI cards render',
+  await evaluate(ws, sessionId, `document.querySelectorAll('.stat:not(.stat--loading) .stat__value').length === 4`),
+  'four live stat cards render from the HR summary',
+);
+check(firstStat === '10', 'Total Employees shows the real seeded count (10)', firstStat);
+check(
+  await evaluate(ws, sessionId, `!!document.querySelector('.stat__live')`),
+  'live cards carry a "Live" badge',
 );
 
-const rupee = await evaluate(ws, sessionId, `document.querySelector('.kpi__value')?.textContent?.trim()`);
-console.log(`         first KPI: ${rupee}`);
-check(rupee?.includes('₹'), 'KPI renders the rupee symbol', rupee);
-// en-IN lakh grouping: 25,60,000 - NOT 2,560,000. This is the whole point of LOCALE_ID.
-check(rupee?.includes('25,60,000'), 'en-IN lakh grouping (25,60,000, not 2,560,000)', rupee);
-
+// The old fabricated "sample data" banner and fake KPI cards are gone.
 check(
-  await evaluate(ws, sessionId, `!!document.querySelector('.sample-banner')`),
-  'sample-data banner is visible (figures are not real yet)',
+  await evaluate(ws, sessionId, `!document.querySelector('.sample-banner') && !document.querySelector('.kpi__value')`),
+  'no fabricated sample-data banner or fake KPI figures remain',
+);
+check(
+  await evaluate(ws, sessionId, `document.querySelectorAll('.module-tile').length === 4`, 'pending-module tiles'),
+  'unbuilt modules are named honestly, not faked (4 "Coming soon" tiles)',
 );
 
 // Angular's inlineCritical defers the real stylesheet as media="print" and promotes it with an
@@ -472,10 +485,11 @@ const empRows = await waitFor(
   'employee rows',
 );
 check(empRows === 10, 'GET /api/employees rendered the 10 seeded employees', `rows=${empRows}`);
-check(
-  await evaluate(ws, sessionId, `[...document.querySelectorAll('.data-table td')].some(td => td.textContent.includes('₹'))`),
-  'salary column renders in ₹',
-);
+// en-IN lakh grouping: Priya Nair earns 120000, which must render ₹1,20,000 (2,2,3 grouping),
+// NOT ₹120,000. This is the whole point of registering the en-IN locale.
+const salaries = await evaluate(ws, sessionId, `[...document.querySelectorAll('.cell-numeric')].map(td => td.textContent.trim())`);
+check(salaries.some((s) => s.includes('₹')), 'salary column renders in ₹', salaries.slice(0, 3).join(' '));
+check(salaries.some((s) => s.includes('1,20,000')), 'en-IN lakh grouping (₹1,20,000, not ₹120,000)', salaries.find((s) => s.includes('20,000')) ?? '');
 check(
   await evaluate(ws, sessionId, `!!document.querySelector('.erp-status-pill--success')`),
   'employment-status pills render',

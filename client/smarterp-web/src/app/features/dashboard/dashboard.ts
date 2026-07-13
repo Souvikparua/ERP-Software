@@ -1,76 +1,88 @@
-import { CurrencyPipe, DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { RouterLink } from '@angular/router';
+import { appConfig } from '../../core/config/app-config';
+import { ApiResponse } from '../../core/models/auth.models';
 import { AuthService } from '../../core/services/auth.service';
 
-interface KpiCard {
-  key: 'sales' | 'purchase' | 'expense' | 'profit';
+interface HrSummary {
+  totalEmployees: number;
+  activeEmployees: number;
+  onLeaveEmployees: number;
+  totalDepartments: number;
+}
+
+interface Stat {
   label: string;
   value: number;
-  deltaPercent: number;
   icon: string;
 }
 
-interface StatCard {
-  label: string;
-  value: number;
+interface PendingModule {
+  name: string;
   icon: string;
-  caption: string;
-  link?: string;
+  figures: string;
 }
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CurrencyPipe, DecimalPipe, MatIconModule, MatButtonModule, RouterLink],
+  imports: [DecimalPipe, MatIconModule, MatButtonModule],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardComponent {
+  private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
 
   readonly user = this.auth.user;
 
-  /**
-   * PLACEHOLDER DATA.
-   *
-   * These eight figures span Sales, Purchase, Finance, HR and Inventory. No single service can
-   * answer that screen, and the DB-per-service topology forbids joining across their databases.
-   * The Reporting service owns a read model projected from integration events, and it is not
-   * built yet - see docs/UI-DESIGN.md §6.1.
-   *
-   * They are rendered behind a visible "sample data" banner rather than silently. A dashboard
-   * that shows convincing wrong numbers is worse than one that shows none: somebody will quote
-   * it in a meeting.
-   */
-  readonly isSampleData = true;
-
-  readonly kpis: KpiCard[] = [
-    { key: 'sales', label: 'Total Sales', value: 2560000, deltaPercent: 12.5, icon: 'shopping_cart' },
-    { key: 'purchase', label: 'Total Purchase', value: 1820000, deltaPercent: 8.2, icon: 'local_shipping' },
-    { key: 'expense', label: 'Total Expenses', value: 435000, deltaPercent: -3.6, icon: 'payments' },
-    { key: 'profit', label: 'Total Profit', value: 685000, deltaPercent: 15.3, icon: 'trending_up' },
-  ];
-
-  readonly stats: StatCard[] = [
-    { label: 'Total Employees', value: 128, icon: 'groups', caption: '+5 from last month' },
-    { label: 'Total Customers', value: 540, icon: 'person_add', caption: '+18 from last month' },
-    { label: 'Stock Alerts', value: 12, icon: 'warning', caption: 'View details' },
-    { label: 'Pending Invoices', value: 23, icon: 'receipt_long', caption: 'View details' },
-  ];
+  readonly summary = signal<HrSummary | null>(null);
+  readonly isLoading = signal(true);
+  readonly loadFailed = signal(false);
 
   /**
-   * Screen-reader text for a delta.
-   *
-   * Colour alone must never carry meaning: `+12.5%` in green and `-3.6%` in red are the same
-   * grey to a red-green colour-blind user, and silence to a screen reader. The template also
-   * renders an arrow glyph.
+   * Real figures, from the live HR service. The dashboard was designed to span five services
+   * (docs/UI-DESIGN.md §6.1); only Identity and HR exist, so it shows what genuinely has a source
+   * and is honest about the rest below - no fabricated numbers.
    */
-  deltaLabel(delta: number): string {
-    const direction = delta >= 0 ? 'increased' : 'decreased';
-    return `${direction} ${Math.abs(delta)} percent from last month`;
+  readonly stats = computed<Stat[]>(() => {
+    const s = this.summary();
+    if (!s) {
+      return [];
+    }
+    return [
+      { label: 'Total Employees', value: s.totalEmployees, icon: 'groups' },
+      { label: 'Active', value: s.activeEmployees, icon: 'badge' },
+      { label: 'On Leave', value: s.onLeaveEmployees, icon: 'event_busy' },
+      { label: 'Departments', value: s.totalDepartments, icon: 'apartment' },
+    ];
+  });
+
+  /** Modules whose figures will appear here once their service is built. Named, not faked. */
+  readonly pendingModules: PendingModule[] = [
+    { name: 'Sales', icon: 'shopping_cart', figures: 'Revenue, orders, invoices' },
+    { name: 'Purchase', icon: 'local_shipping', figures: 'Vendors, POs, goods received' },
+    { name: 'Inventory', icon: 'inventory_2', figures: 'Products, stock, low-stock alerts' },
+    { name: 'Finance', icon: 'account_balance_wallet', figures: 'Expenses, income, profit & loss' },
+  ];
+
+  constructor() {
+    // Authenticated-only summary endpoint; works for every role, scoped to the caller's tenant.
+    this.http
+      .get<ApiResponse<HrSummary>>(`${appConfig.apiBaseUrl}/api/employees/summary`)
+      .subscribe({
+        next: (response) => {
+          this.summary.set(response.data ?? null);
+          this.isLoading.set(false);
+        },
+        error: () => {
+          this.isLoading.set(false);
+          this.loadFailed.set(true);
+        },
+      });
   }
 }

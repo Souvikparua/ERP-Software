@@ -39,6 +39,20 @@ public sealed record CreateDesignationRequest(string Title, string Code);
 
 public sealed record UpdateDesignationRequest(string Title, string Code, bool IsActive);
 
+// ----- Dashboard summary ----------------------------------------------------------------------
+
+/// <summary>
+/// Aggregate HR figures for the dashboard. Counts only, within the caller's tenant - no per-record
+/// data - so it is exposed to any authenticated user rather than gated behind employees:view.
+/// </summary>
+public sealed record HrSummaryDto
+{
+    public int TotalEmployees { get; init; }
+    public int ActiveEmployees { get; init; }
+    public int OnLeaveEmployees { get; init; }
+    public int TotalDepartments { get; init; }
+}
+
 // ----- Employee -------------------------------------------------------------------------------
 
 public sealed record EmployeeDto

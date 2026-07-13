@@ -7,65 +7,71 @@
       <span aria-current="page">Dashboard</span>
     </nav>
   </div>
-
-  <button mat-flat-button color="primary" disabled>
-    <mat-icon>tune</mat-icon>
-    Customize Dashboard
-  </button>
 </header>
 
-<!--
-  Not a toast, not a console warning. A banner the user cannot miss.
-
-  A dashboard that renders convincing but fabricated numbers is worse than one that renders
-  none: somebody quotes it in a meeting. It stays until the Reporting service is wired up.
--->
-@if (isSampleData) {
-  <div class="sample-banner" role="status">
-    <mat-icon aria-hidden="true">info</mat-icon>
-    <div>
-      <strong>Sample data.</strong>
-      These figures span Sales, Purchase, Finance, HR and Inventory. Those services are not built
-      yet, so nothing here comes from the database. Only <a routerLink="/users">Users &amp; Roles</a>
-      and sign-in are live.
-    </div>
-  </div>
-}
-
-<!-- KPI row -->
-<section class="kpi-grid" aria-label="Key figures">
-  @for (kpi of kpis; track kpi.key) {
-    <article class="kpi" [class]="'kpi--' + kpi.key">
-      <div class="kpi__body">
-        <p class="kpi__label">{{ kpi.label }}</p>
-
-        <!--
-          `1.0-0` drops the decimals on a KPI card. Under en-IN this renders ₹25,60,000 -
-          lakh grouping - not ₹2,560,000. Getting that wrong is the single most visible way
-          to look like the software was written for the wrong country.
-        -->
-        <p class="kpi__value erp-numeric">{{ kpi.value | currency: 'INR' : 'symbol-narrow' : '1.0-0' }}</p>
-
-        <p
-          class="kpi__delta"
-          [class.erp-delta--up]="kpi.deltaPercent >= 0"
-          [class.erp-delta--down]="kpi.deltaPercent < 0">
-          <mat-icon aria-hidden="true">{{ kpi.deltaPercent >= 0 ? 'arrow_upward' : 'arrow_downward' }}</mat-icon>
-          <span aria-hidden="true">
-            {{ kpi.deltaPercent > 0 ? '+' : '' }}{{ kpi.deltaPercent }}% from last month
-          </span>
-          <span class="erp-visually-hidden">{{ deltaLabel(kpi.deltaPercent) }}</span>
-        </p>
+<!-- Real figures from the live HR service. -->
+<section class="stat-grid" aria-label="Live figures">
+  @if (isLoading()) {
+    @for (i of [1, 2, 3, 4]; track i) {
+      <article class="erp-card stat stat--loading" aria-hidden="true">
+        <div class="stat__skeleton"></div>
+      </article>
+    }
+  } @else if (loadFailed()) {
+    <article class="erp-card stat stat--error">
+      <div>
+        <p class="stat__label">HR figures unavailable</p>
+        <p class="stat__caption">Could not reach the HR service. It may still be starting.</p>
       </div>
-
-      <div class="kpi__icon" aria-hidden="true">
-        <mat-icon>{{ kpi.icon }}</mat-icon>
-      </div>
+      <div class="stat__icon" aria-hidden="true"><mat-icon>cloud_off</mat-icon></div>
     </article>
+  } @else {
+    @for (stat of stats(); track stat.label) {
+      <article class="erp-card stat">
+        <div>
+          <p class="stat__label">
+            {{ stat.label }}
+            <span class="stat__live" title="Live data">
+              <span class="stat__live-dot" aria-hidden="true"></span> Live
+            </span>
+          </p>
+          <p class="stat__value erp-numeric">{{ stat.value | number }}</p>
+          <p class="stat__caption">from the HR service</p>
+        </div>
+        <div class="stat__icon" aria-hidden="true">
+          <mat-icon>{{ stat.icon }}</mat-icon>
+        </div>
+      </article>
+    }
   }
 </section>
 
-<!-- Charts. Placeholders until Reporting exposes /api/dashboard/sales-overview. -->
+<!--
+  Honest about what is not built. These modules have no data source yet, so rather than fabricate
+  figures (the previous dashboard invented sales totals), the dashboard names them and says when
+  they go live. Each lights up as its service ships - HR just did.
+-->
+<section class="erp-card coming-online">
+  <header class="coming-online__head">
+    <h2 class="panel__title">More figures as modules go live</h2>
+    <p class="panel__hint">The dashboard is designed to span every service. Two are live so far.</p>
+  </header>
+
+  <div class="module-grid">
+    @for (mod of pendingModules; track mod.name) {
+      <div class="module-tile">
+        <div class="module-tile__icon" aria-hidden="true"><mat-icon>{{ mod.icon }}</mat-icon></div>
+        <div class="module-tile__text">
+          <strong>{{ mod.name }}</strong>
+          <small>{{ mod.figures }}</small>
+        </div>
+        <span class="module-tile__badge">Coming soon</span>
+      </div>
+    }
+  </div>
+</section>
+
+<!-- Charts populate once the Reporting service projects a read model from the other services. -->
 <section class="panel-grid">
   <div class="erp-card panel">
     <header class="panel__header">
@@ -74,8 +80,7 @@
     </header>
     <div class="panel__placeholder">
       <mat-icon aria-hidden="true">show_chart</mat-icon>
-      <p>Line chart lands with the Reporting service.</p>
-      <small>GET /api/dashboard/sales-overview?year=2026</small>
+      <p>This chart populates once the Sales and Reporting services are built.</p>
     </div>
   </div>
 
@@ -85,24 +90,7 @@
     </header>
     <div class="panel__placeholder">
       <mat-icon aria-hidden="true">inventory_2</mat-icon>
-      <p>Needs the Inventory and Sales services.</p>
-      <small>GET /api/dashboard/top-products?take=5</small>
+      <p>Appears with the Inventory and Sales services.</p>
     </div>
   </div>
-</section>
-
-<!-- Secondary stat row -->
-<section class="stat-grid" aria-label="Secondary figures">
-  @for (stat of stats; track stat.label) {
-    <article class="erp-card stat">
-      <div>
-        <p class="stat__label">{{ stat.label }}</p>
-        <p class="stat__value erp-numeric">{{ stat.value | number }}</p>
-        <p class="stat__caption">{{ stat.caption }}</p>
-      </div>
-      <div class="stat__icon" aria-hidden="true">
-        <mat-icon>{{ stat.icon }}</mat-icon>
-      </div>
-    </article>
-  }
 </section>
