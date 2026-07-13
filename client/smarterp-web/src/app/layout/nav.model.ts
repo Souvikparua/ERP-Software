@@ -55,7 +55,7 @@ export const NAV: NavEntry[] = [
     children: [
       { label: 'Company Profile', path: 'organization/company' },
       { label: 'Branch Management', path: 'organization/branches' },
-      { label: 'Departments', path: 'organization/departments' },
+      { label: 'Departments', path: 'organization/departments', built: true },
       { label: 'Designations', path: 'organization/designations' },
     ],
   },
@@ -76,7 +76,7 @@ export const NAV: NavEntry[] = [
     icon: 'groups',
     roles: [ErpRoles.Admin, ErpRoles.HR],
     children: [
-      { label: 'Employees', path: 'hr/employees' },
+      { label: 'Employees', path: 'hr/employees', built: true },
       { label: 'Attendance', path: 'hr/attendance' },
       { label: 'Leave Management', path: 'hr/leave' },
       { label: 'Payroll', path: 'hr/payroll' },

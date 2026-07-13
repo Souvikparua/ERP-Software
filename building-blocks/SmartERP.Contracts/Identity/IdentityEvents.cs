@@ -13,6 +13,13 @@ public sealed record UserCreated : IntegrationEvent
 {
     public required Guid UserId { get; init; }
 
+    /// <summary>
+    /// The tenant the user belongs to. A consumer that creates or links a tenant-scoped row (HR
+    /// linking an employee) must stamp it with this, or the new row lands in the wrong tenant - or,
+    /// worse, tenant Guid.Empty, which no request can ever see.
+    /// </summary>
+    public required Guid TenantId { get; init; }
+
     public required string UserName { get; init; }
 
     public required string Email { get; init; }

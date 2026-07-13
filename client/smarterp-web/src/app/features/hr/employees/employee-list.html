@@ -1,0 +1,107 @@
+<div class="erp-page-header">
+  <div>
+    <h1 class="erp-page-title">Employees</h1>
+    <nav class="erp-breadcrumb">
+      <mat-icon class="crumb-icon" aria-hidden="true">home</mat-icon>
+      <span>Human Resources</span>
+      <span>/</span>
+      <span>Employees</span>
+    </nav>
+  </div>
+  <button mat-flat-button color="primary" (click)="create()">
+    <mat-icon>add</mat-icon>
+    <span>Add Employee</span>
+  </button>
+</div>
+
+<div class="erp-card">
+  <div class="erp-toolbar">
+    <label class="erp-search">
+      <mat-icon aria-hidden="true">search</mat-icon>
+      <input type="search" placeholder="Search name, code, email…" (input)="onSearchInput($event)" aria-label="Search employees" />
+    </label>
+
+    <select class="erp-filter" (change)="onDepartmentChange($event)" aria-label="Filter by department">
+      <option value="">All departments</option>
+      @for (dept of departments(); track dept.id) {
+        <option [value]="dept.id">{{ dept.name }}</option>
+      }
+    </select>
+
+    <span class="erp-toolbar__spacer"></span>
+  </div>
+
+  @if (isLoading()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  @if (rows().length > 0) {
+    <div class="erp-scroll-x">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th class="col-num">#</th>
+            <th>Code</th>
+            <th>Name</th>
+            <th>Department</th>
+            <th>Designation</th>
+            <th>Joined</th>
+            <th class="cell-numeric">Salary</th>
+            <th>Status</th>
+            <th class="col-actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (emp of rows(); track emp.id; let i = $index) {
+            <tr>
+              <td class="col-num">{{ rangeFrom() + i }}</td>
+              <td class="cell-mono">{{ emp.code }}</td>
+              <td>
+                <div class="emp-name">
+                  <span class="emp-avatar" aria-hidden="true">{{ emp.firstName[0] }}{{ emp.lastName[0] }}</span>
+                  <div class="emp-name__text">
+                    <strong>{{ emp.fullName }}</strong>
+                    <small>{{ emp.email }}</small>
+                  </div>
+                </div>
+              </td>
+              <td>{{ emp.departmentName }}</td>
+              <td class="cell-muted">{{ emp.designationTitle || '—' }}</td>
+              <td class="cell-muted">{{ emp.joiningDate | date: 'dd MMM yyyy' }}</td>
+              <td class="cell-numeric">{{ emp.salary | currency: 'INR' : 'symbol-narrow' : '1.0-0' : 'en-IN' }}</td>
+              <td>
+                <span class="erp-status-pill" [class]="statusClass(emp.status)">{{ emp.status }}</span>
+              </td>
+              <td class="col-actions">
+                <button mat-icon-button class="action-edit" (click)="edit(emp)" aria-label="Edit employee">
+                  <mat-icon>edit</mat-icon>
+                </button>
+                <button mat-icon-button class="action-delete" (click)="remove(emp)" aria-label="Delete employee">
+                  <mat-icon>delete_outline</mat-icon>
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="table-footer">
+      <span>Showing {{ rangeFrom() }} to {{ rangeTo() }} of {{ total() }} employees</span>
+      <div class="pager">
+        <button mat-stroked-button (click)="previousPage()" [disabled]="pageNumber() === 1">
+          <mat-icon>chevron_left</mat-icon> Prev
+        </button>
+        <span class="pager__page">Page {{ pageNumber() }} of {{ totalPages() }}</span>
+        <button mat-stroked-button (click)="nextPage()" [disabled]="pageNumber() >= totalPages()">
+          Next <mat-icon>chevron_right</mat-icon>
+        </button>
+      </div>
+    </div>
+  } @else if (!isLoading()) {
+    <div class="empty-state">
+      <mat-icon aria-hidden="true">groups</mat-icon>
+      <p>No employees found.@if (search || departmentId) { Try clearing the filters. } @else { Add one to get started. }</p>
+    </div>
+  }
+</div>

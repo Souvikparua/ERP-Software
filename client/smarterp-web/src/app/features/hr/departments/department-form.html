@@ -1,0 +1,37 @@
+<h2 mat-dialog-title>{{ isEdit ? 'Edit department' : 'New department' }}</h2>
+
+<form [formGroup]="form" (ngSubmit)="save()">
+  <mat-dialog-content class="form-grid">
+    <mat-form-field appearance="outline">
+      <mat-label>Name</mat-label>
+      <input matInput formControlName="name" autocomplete="off" />
+      @if (form.controls.name.hasError('required')) { <mat-error>Name is required.</mat-error> }
+      @if (form.controls.name.hasError('server')) { <mat-error>{{ form.controls.name.getError('server') }}</mat-error> }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Code</mat-label>
+      <input matInput formControlName="code" autocomplete="off" style="text-transform: uppercase" />
+      @if (form.controls.code.hasError('required')) { <mat-error>Code is required.</mat-error> }
+      @if (form.controls.code.hasError('pattern')) { <mat-error>Letters, digits, hyphen and underscore only.</mat-error> }
+      @if (form.controls.code.hasError('server')) { <mat-error>{{ form.controls.code.getError('server') }}</mat-error> }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Department head</mat-label>
+      <input matInput formControlName="head" autocomplete="off" />
+    </mat-form-field>
+
+    @if (isEdit) {
+      <mat-checkbox formControlName="isActive" color="primary">Active</mat-checkbox>
+    }
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close [disabled]="isSaving()">Cancel</button>
+    <button mat-flat-button color="primary" type="submit" [disabled]="isSaving()">
+      @if (isSaving()) { <mat-progress-spinner diameter="18" mode="indeterminate" /> }
+      <span>{{ isEdit ? 'Save changes' : 'Create' }}</span>
+    </button>
+  </mat-dialog-actions>
+</form>

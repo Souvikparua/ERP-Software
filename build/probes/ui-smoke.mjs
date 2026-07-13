@@ -464,17 +464,42 @@ check(
 await shot(ws, sessionId, '03-users');
 
 console.log('');
-console.log('=== 3b. An unbuilt module lands on Coming Soon, never a 404 ===');
-// The whole point of showing the full sidebar: a not-yet-built route must land somewhere graceful.
+console.log('=== 3b. HR Employees screen loads from the real API =======');
 await send(ws, 'Page.navigate', { url: `${WEB}/hr/employees` }, sessionId);
+const empRows = await waitFor(
+  ws, sessionId,
+  `(() => { const n = document.querySelectorAll('.data-table tbody tr').length; return n >= 10 ? n : 0; })()`,
+  'employee rows',
+);
+check(empRows === 10, 'GET /api/employees rendered the 10 seeded employees', `rows=${empRows}`);
+check(
+  await evaluate(ws, sessionId, `[...document.querySelectorAll('.data-table td')].some(td => td.textContent.includes('₹'))`),
+  'salary column renders in ₹',
+);
+check(
+  await evaluate(ws, sessionId, `!!document.querySelector('.erp-status-pill--success')`),
+  'employment-status pills render',
+);
+await shot(ws, sessionId, '07-hr-employees');
+
+console.log('');
+console.log('=== 3c. HR Departments screen loads =======================');
+await send(ws, 'Page.navigate', { url: `${WEB}/organization/departments` }, sessionId);
+const deptRows = await waitFor(
+  ws, sessionId,
+  `(() => { const n = document.querySelectorAll('.data-table tbody tr').length; return n >= 5 ? n : 0; })()`,
+  'department rows',
+);
+check(deptRows === 5, 'GET /api/departments rendered the 5 seeded departments', `rows=${deptRows}`);
+await shot(ws, sessionId, '08-hr-departments');
+
+console.log('');
+console.log('=== 3d. An unbuilt module still lands on Coming Soon =======');
+// A route whose module is genuinely not built yet must land somewhere graceful, never a 404.
+await send(ws, 'Page.navigate', { url: `${WEB}/hr/attendance` }, sessionId);
 await waitFor(ws, sessionId, `!!document.querySelector('.soon__title')`, 'coming-soon page');
 const soonTitle = await evaluate(ws, sessionId, `document.querySelector('.soon__title')?.textContent?.trim()`);
-check(soonTitle === 'Employees', 'unbuilt /hr/employees renders the Coming Soon page for "Employees"', soonTitle);
-check(
-  await evaluate(ws, sessionId, `location.pathname === '/hr/employees'`),
-  'the URL is the real feature path, not a 404 redirect',
-);
-await shot(ws, sessionId, '07-coming-soon');
+check(soonTitle === 'Attendance', 'unbuilt /hr/attendance renders the Coming Soon page for "Attendance"', soonTitle);
 
 console.log('');
 console.log('=== 4. Theme toggle flips data-theme ======================');

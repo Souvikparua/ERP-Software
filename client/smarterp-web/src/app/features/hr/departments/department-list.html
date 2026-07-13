@@ -1,0 +1,79 @@
+<div class="erp-page-header">
+  <div>
+    <h1 class="erp-page-title">Departments</h1>
+    <nav class="erp-breadcrumb">
+      <mat-icon class="crumb-icon" aria-hidden="true">home</mat-icon>
+      <span>Organization</span>
+      <span>/</span>
+      <span>Departments</span>
+    </nav>
+  </div>
+  <button mat-flat-button color="primary" (click)="create()">
+    <mat-icon>add</mat-icon>
+    <span>Add Department</span>
+  </button>
+</div>
+
+<div class="erp-card">
+  <div class="erp-toolbar">
+    <label class="erp-search">
+      <mat-icon aria-hidden="true">search</mat-icon>
+      <input type="search" placeholder="Search departments…" (input)="onSearch($event)" aria-label="Search departments" />
+    </label>
+    <span class="erp-toolbar__spacer"></span>
+  </div>
+
+  @if (isLoading()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  @if (rows().length > 0) {
+    <div class="erp-scroll-x">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th class="col-num">#</th>
+            <th>Name</th>
+            <th>Code</th>
+            <th>Head</th>
+            <th>Employees</th>
+            <th>Status</th>
+            <th class="col-actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (dept of rows(); track dept.id; let i = $index) {
+            <tr>
+              <td class="col-num">{{ i + 1 }}</td>
+              <td>{{ dept.name }}</td>
+              <td class="cell-mono">{{ dept.code }}</td>
+              <td class="cell-muted">{{ dept.head || '—' }}</td>
+              <td>{{ dept.employeeCount }}</td>
+              <td>
+                <span class="erp-status-pill" [class.erp-status-pill--success]="dept.isActive" [class.erp-status-pill--neutral]="!dept.isActive">
+                  {{ dept.isActive ? 'Active' : 'Inactive' }}
+                </span>
+              </td>
+              <td class="col-actions">
+                <button mat-icon-button class="action-edit" (click)="edit(dept)" aria-label="Edit department">
+                  <mat-icon>edit</mat-icon>
+                </button>
+                <button mat-icon-button class="action-delete" (click)="remove(dept)" aria-label="Delete department">
+                  <mat-icon>delete_outline</mat-icon>
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="table-footer">
+      <span>{{ total() }} department{{ total() === 1 ? '' : 's' }}</span>
+    </div>
+  } @else if (!isLoading()) {
+    <div class="empty-state">
+      <mat-icon aria-hidden="true">apartment</mat-icon>
+      <p>No departments found. Add one to get started.</p>
+    </div>
+  }
+</div>

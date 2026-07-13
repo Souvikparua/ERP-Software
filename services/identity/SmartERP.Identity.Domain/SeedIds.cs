@@ -25,9 +25,10 @@ public static class SeedIds
     /// </summary>
     public static class Tenants
     {
-        public static readonly Guid Default = new("c1d2e3f4-0001-4a5b-9c6d-000000000001");
-        public const string DefaultName = "SmartERP Headquarters";
-        public const string DefaultCode = "hq";
+        // Single source of truth in the shared kernel, so HR and the rest reference the same id.
+        public static readonly Guid Default = Common.Constants.ErpDefaults.DefaultTenantId;
+        public const string DefaultName = Common.Constants.ErpDefaults.DefaultTenantName;
+        public const string DefaultCode = Common.Constants.ErpDefaults.DefaultTenantCode;
     }
 
     /// <summary>Deterministic ids for the five seeded roles.</summary>

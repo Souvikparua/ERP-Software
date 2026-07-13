@@ -147,6 +147,7 @@ public sealed class UnitOfWork : IUnitOfWork
         UserCreatedDomainEvent e when Find(e.UserId) is { } u => new UserCreated
         {
             UserId = u.Id,
+            TenantId = u.TenantId,
             UserName = u.UserName,
             Email = u.Email,
             FullName = u.FullName,

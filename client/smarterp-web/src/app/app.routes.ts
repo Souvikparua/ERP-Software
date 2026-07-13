@@ -22,6 +22,19 @@ const BUILT_ROUTES: Record<string, Route> = {
     title: 'Users & Roles · SmartERP',
     loadComponent: () => import('./features/users/user-list').then((m) => m.UserListComponent),
   },
+  'organization/departments': {
+    path: 'organization/departments',
+    canActivate: [roleGuard(ErpRoles.Admin)],
+    title: 'Departments · SmartERP',
+    loadComponent: () => import('./features/hr/departments/department-list').then((m) => m.DepartmentListComponent),
+  },
+  'hr/employees': {
+    path: 'hr/employees',
+    // HR's own screen. The server refuses without employees:view; this guard just hides it.
+    canActivate: [roleGuard(ErpRoles.Admin, ErpRoles.HR)],
+    title: 'Employees · SmartERP',
+    loadComponent: () => import('./features/hr/employees/employee-list').then((m) => m.EmployeeListComponent),
+  },
 };
 
 /**
