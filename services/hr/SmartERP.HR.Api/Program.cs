@@ -1,20 +1,15 @@
-using System.Text;
 using System.Text.Json.Serialization;
 using HealthChecks.UI.Client;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Serilog;
-using SmartERP.Common.Abstractions;
 using SmartERP.Common.Constants;
-using SmartERP.HR.Api.Filters;
-using SmartERP.HR.Api.Middleware;
-using SmartERP.HR.Api.Services;
 using SmartERP.HR.Application;
 using SmartERP.HR.Infrastructure;
 using SmartERP.HR.Infrastructure.Persistence;
+using SmartERP.Web;
+using SmartERP.Web.Filters;
 
 Log.Logger = new LoggerConfiguration().MinimumLevel.Information().WriteTo.Console().CreateBootstrapLogger();
 
@@ -31,9 +26,11 @@ try
         .Enrich.WithThreadId()
         .Enrich.WithProperty("Service", "HR"));
 
-    builder.Services.AddHttpContextAccessor();
-    builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
-    builder.Services.AddScoped<ICurrentTenant, HttpCurrentTenant>();
+    // Shared web plumbing (SmartERP.Web): current user + tenant over HttpContext, and JWT VALIDATION
+    // of the token Identity signed. HR never issues a token.
+    builder.Services.AddSmartErpHttpContext();
+    builder.Services.AddSmartErpJwtValidation(builder.Configuration, requireHttps: !builder.Environment.IsDevelopment());
+    builder.Services.AddAuthorization();
 
     builder.Services.AddHrApplication();
     builder.Services.AddHrInfrastructure(builder.Configuration, environmentName);
@@ -48,37 +45,6 @@ try
 
     builder.Services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(
         options => options.SuppressModelStateInvalidFilter = true);
-
-    // ---- JWT: HR VALIDATES tokens Identity signed; it never issues one ----------------------
-    var signingKey = builder.Configuration["Jwt:SigningKey"];
-    if (string.IsNullOrWhiteSpace(signingKey) || Encoding.UTF8.GetByteCount(signingKey) < 32)
-    {
-        throw new InvalidOperationException(
-            "Jwt:SigningKey is missing or under 32 bytes. It must be byte-identical to Identity's key.");
-    }
-
-    builder.Services
-        .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-        .AddJwtBearer(options =>
-        {
-            options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
-            options.TokenValidationParameters = new TokenValidationParameters
-            {
-                ValidateIssuer = true,
-                ValidIssuer = builder.Configuration["Jwt:Issuer"],
-                ValidateAudience = true,
-                ValidAudience = builder.Configuration["Jwt:Audience"],
-                ValidateIssuerSigningKey = true,
-                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey)),
-                ValidateLifetime = true,
-                ClockSkew = TimeSpan.FromSeconds(30),
-                RoleClaimType = ErpClaimTypes.Role,
-                NameClaimType = ErpClaimTypes.UserName,
-            };
-            options.MapInboundClaims = false;
-        });
-
-    builder.Services.AddAuthorization();
 
     var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
     builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
@@ -96,12 +62,8 @@ try
         options.SwaggerDoc("v1", new OpenApiInfo { Title = "SmartERP HR API", Version = "v1", Description = "Departments, designations and employees." });
         options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
         {
-            Name = "Authorization",
-            Type = SecuritySchemeType.Http,
-            Scheme = "bearer",
-            BearerFormat = "JWT",
-            In = ParameterLocation.Header,
-            Description = "Paste the accessToken from the Identity login. Swagger adds 'Bearer '.",
+            Name = "Authorization", Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT",
+            In = ParameterLocation.Header, Description = "Paste the accessToken from the Identity login.",
         });
         options.AddSecurityRequirement(new OpenApiSecurityRequirement
         {
@@ -113,14 +75,8 @@ try
 
     var app = builder.Build();
 
-    app.UseMiddleware<CorrelationIdMiddleware>();
-    app.UseMiddleware<GlobalExceptionMiddleware>();
-
-    app.UseSerilogRequestLogging(options => options.GetLevel = (http, _, ex) =>
-        ex is not null ? Serilog.Events.LogEventLevel.Error
-        : http.Response.StatusCode >= 500 ? Serilog.Events.LogEventLevel.Error
-        : http.Request.Path.StartsWithSegments("/health") ? Serilog.Events.LogEventLevel.Verbose
-        : Serilog.Events.LogEventLevel.Information);
+    // Correlation id -> global exception handler -> request logging, in that order.
+    app.UseSmartErpRequestPipeline();
 
     if (app.Environment.IsDevelopment())
     {
@@ -156,8 +112,7 @@ finally
     await Log.CloseAndFlushAsync();
 }
 
-// Migrate + seed in Development only, for the same reasons as Identity (replicas racing a migration
-// in production is not a thing you want; real deployments run the idempotent script separately).
+// Migrate + seed in Development only.
 static async Task MigrateAndSeedAsync(WebApplication app)
 {
     if (!app.Environment.IsDevelopment())

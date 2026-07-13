@@ -9,9 +9,8 @@ using Microsoft.OpenApi.Models;
 using Serilog;
 using SmartERP.Common.Abstractions;
 using SmartERP.Common.Constants;
-using SmartERP.Identity.Api.Filters;
-using SmartERP.Identity.Api.Middleware;
-using SmartERP.Identity.Api.Services;
+using SmartERP.Web;
+using SmartERP.Web.Filters;
 using SmartERP.Identity.Application;
 using SmartERP.Identity.Infrastructure;
 using SmartERP.Identity.Infrastructure.Persistence;
@@ -40,9 +39,8 @@ try
     // ---------------------------------------------------------------------------------------
     // Application composition
     // ---------------------------------------------------------------------------------------
-    builder.Services.AddHttpContextAccessor();
-    builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
-    builder.Services.AddScoped<ICurrentTenant, HttpCurrentTenant>();
+    // Current user + tenant over HttpContext, from the shared SmartERP.Web block.
+    builder.Services.AddSmartErpHttpContext();
 
     builder.Services.AddIdentityApplication();
     builder.Services.AddIdentityInfrastructure(builder.Configuration, environmentName);
@@ -179,24 +177,8 @@ try
     // Pipeline. Order matters here more than anywhere else in the service.
     // ---------------------------------------------------------------------------------------
 
-    // First, so that every log line - including the exception handler's - is correlated.
-    app.UseMiddleware<CorrelationIdMiddleware>();
-
-    // Second, so it catches everything downstream of it.
-    app.UseMiddleware<GlobalExceptionMiddleware>();
-
-    app.UseSerilogRequestLogging(options =>
-    {
-        options.MessageTemplate =
-            "{RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0.0000} ms";
-
-        // Health probes fire every few seconds and would otherwise drown the log.
-        options.GetLevel = (http, _, ex) =>
-            ex is not null ? Serilog.Events.LogEventLevel.Error
-            : http.Response.StatusCode >= 500 ? Serilog.Events.LogEventLevel.Error
-            : http.Request.Path.StartsWithSegments("/health") ? Serilog.Events.LogEventLevel.Verbose
-            : Serilog.Events.LogEventLevel.Information;
-    });
+    // Correlation id -> global exception handler -> request logging, from SmartERP.Web.
+    app.UseSmartErpRequestPipeline();
 
     if (app.Environment.IsDevelopment())
     {

@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Shared ASP.NET Core plumbing every service API repeats: the correlation and global-exception
+    middleware, the FluentValidation action filter, the ICurrentUser / ICurrentTenant accessors over
+    HttpContext, and the [RequirePermission] authorization filter.
+
+    Extracted at the THIRD service (Inventory). With two services the duplication was one copy and
+    premature to generalise; with three it is a pattern, and Identity, HR and Inventory now share one
+    implementation. A bug fixed here is fixed everywhere.
+
+    FrameworkReference rather than package references: this pulls the whole ASP.NET Core shared
+    framework, which is what middleware, filters and IHttpContextAccessor need, without version-pinning
+    a dozen individual Microsoft.AspNetCore.* packages.
+  -->
+  <PropertyGroup>
+    <RootNamespace>SmartERP.Web</RootNamespace>
+    <AssemblyName>SmartERP.Web</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SmartERP.Common\SmartERP.Common.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FluentValidation" />
+    <PackageReference Include="Serilog.AspNetCore" />
+    <!-- JwtBearer and IdentityModel.Tokens are NOT in the ASP.NET Core shared framework. -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Microsoft.IdentityModel.Tokens" />
+  </ItemGroup>
+
+</Project>

@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\SmartERP.HR.Infrastructure\SmartERP.HR.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\building-blocks\SmartERP.Web\SmartERP.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup Label="Web">

@@ -362,6 +362,9 @@ $infraExtra
 
   <ItemGroup>
     <ProjectReference Include="..\SmartERP.$svc.Infrastructure\SmartERP.$svc.Infrastructure.csproj" />
+    <!-- Shared web plumbing: middleware, validation filter, current-user/tenant, [RequirePermission].
+         Hand-maintained (unique FrameworkReference), so this script references but does not generate it. -->
+    <ProjectReference Include="..\..\..\building-blocks\SmartERP.Web\SmartERP.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup Label="Web">

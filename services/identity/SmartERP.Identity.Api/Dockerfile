@@ -19,6 +19,7 @@ COPY Directory.Build.props Directory.Packages.props ./
 COPY building-blocks/SmartERP.Common/SmartERP.Common.csproj                     building-blocks/SmartERP.Common/
 COPY building-blocks/SmartERP.Contracts/SmartERP.Contracts.csproj               building-blocks/SmartERP.Contracts/
 COPY building-blocks/SmartERP.EventBus/SmartERP.EventBus.csproj                 building-blocks/SmartERP.EventBus/
+COPY building-blocks/SmartERP.Web/SmartERP.Web.csproj                           building-blocks/SmartERP.Web/
 COPY services/identity/SmartERP.Identity.Domain/SmartERP.Identity.Domain.csproj                 services/identity/SmartERP.Identity.Domain/
 COPY services/identity/SmartERP.Identity.Application/SmartERP.Identity.Application.csproj       services/identity/SmartERP.Identity.Application/
 COPY services/identity/SmartERP.Identity.Infrastructure/SmartERP.Identity.Infrastructure.csproj services/identity/SmartERP.Identity.Infrastructure/

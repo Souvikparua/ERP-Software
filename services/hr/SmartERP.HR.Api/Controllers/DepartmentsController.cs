@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SmartERP.Common.Constants;
 using SmartERP.Common.Models;
-using SmartERP.HR.Api.Authorization;
+using SmartERP.Web.Authorization;
 using SmartERP.HR.Application.Dtos;
 using SmartERP.HR.Application.Services;
 

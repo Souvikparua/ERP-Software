@@ -1,17 +1,18 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
 using SmartERP.Common.Abstractions;
 using SmartERP.Common.Constants;
 using SmartERP.Common.Exceptions;
 
-namespace SmartERP.Identity.Api.Services;
+namespace SmartERP.Web.Http;
 
 /// <summary>
 /// <see cref="ICurrentUser"/> over <see cref="IHttpContextAccessor"/>.
 /// </summary>
 /// <remarks>
-/// Lives in the API layer, not Infrastructure, so nothing below the HTTP boundary references
-/// ASP.NET Core. Every property returns null outside a request - the seeder and MassTransit
-/// consumers run with no user, and that is normal rather than exceptional.
+/// Lives in the web layer so nothing below the HTTP boundary references ASP.NET Core. Every property
+/// returns null outside a request - the seeder and MassTransit consumers run with no user, and that
+/// is normal rather than exceptional.
 /// </remarks>
 public sealed class HttpCurrentUser : ICurrentUser
 {
@@ -36,8 +37,7 @@ public sealed class HttpCurrentUser : ICurrentUser
 
     public bool IsAuthenticated => Principal?.Identity?.IsAuthenticated ?? false;
 
-    public string? CorrelationId =>
-        _accessor.HttpContext?.Items[ErpHeaders.CorrelationId] as string;
+    public string? CorrelationId => _accessor.HttpContext?.Items[ErpHeaders.CorrelationId] as string;
 
     public bool IsInRole(string role) => Principal?.IsInRole(role) ?? false;
 

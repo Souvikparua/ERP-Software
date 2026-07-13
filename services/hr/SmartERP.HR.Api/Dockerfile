@@ -12,6 +12,7 @@ COPY building-blocks/SmartERP.Contracts/SmartERP.Contracts.csproj   building-blo
 COPY building-blocks/SmartERP.EventBus/SmartERP.EventBus.csproj     building-blocks/SmartERP.EventBus/
 # HR.Application references the export building block (Excel/PDF), so the restore graph needs it.
 COPY building-blocks/SmartERP.Exporting/SmartERP.Exporting.csproj   building-blocks/SmartERP.Exporting/
+COPY building-blocks/SmartERP.Web/SmartERP.Web.csproj               building-blocks/SmartERP.Web/
 COPY services/hr/SmartERP.HR.Domain/SmartERP.HR.Domain.csproj                 services/hr/SmartERP.HR.Domain/
 COPY services/hr/SmartERP.HR.Application/SmartERP.HR.Application.csproj       services/hr/SmartERP.HR.Application/
 COPY services/hr/SmartERP.HR.Infrastructure/SmartERP.HR.Infrastructure.csproj services/hr/SmartERP.HR.Infrastructure/

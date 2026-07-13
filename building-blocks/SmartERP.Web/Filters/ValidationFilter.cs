@@ -1,23 +1,16 @@
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc.Filters;
-using SmartERP.Common.Exceptions;
 using ValidationException = SmartERP.Common.Exceptions.ValidationException;
 
-namespace SmartERP.Identity.Api.Filters;
+namespace SmartERP.Web.Filters;
 
 /// <summary>
-/// Runs the FluentValidation validator for every action argument that has one, before the action runs.
+/// Runs the FluentValidation validator for every action argument that has one, before the action.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Registered globally, so a controller never calls a validator by hand and never forgets to. By the
-/// time an action body executes, its DTO's shape is guaranteed.
-/// </para>
-/// <para>
-/// Throws <see cref="ValidationException"/> rather than short-circuiting with a
-/// <c>BadRequestObjectResult</c>: the global exception middleware owns the response shape, and having
-/// exactly one place that decides what an error body looks like is worth the cost of an exception.
-/// </para>
+/// Registered globally, so a controller never calls a validator by hand and never forgets to. Throws
+/// <see cref="ValidationException"/> rather than short-circuiting, so <c>GlobalExceptionMiddleware</c>
+/// owns the response shape - one place decides what an error body looks like.
 /// </remarks>
 public sealed class ValidationFilter : IAsyncActionFilter
 {
@@ -36,17 +29,14 @@ public sealed class ValidationFilter : IAsyncActionFilter
                 continue;
             }
 
-            // IValidator<T> for the argument's runtime type. Resolves nothing for primitives and
-            // for DTOs nobody wrote a validator for, which is fine - not every DTO needs one.
             var validatorType = typeof(IValidator<>).MakeGenericType(argument.GetType());
-
             if (_services.GetService(validatorType) is not IValidator validator)
             {
                 continue;
             }
 
-            var validationContext = new ValidationContext<object>(argument);
-            var result = await validator.ValidateAsync(validationContext, context.HttpContext.RequestAborted);
+            var result = await validator.ValidateAsync(
+                new ValidationContext<object>(argument), context.HttpContext.RequestAborted);
 
             if (result.IsValid)
             {

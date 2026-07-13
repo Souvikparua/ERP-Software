@@ -1,17 +1,17 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
 using SmartERP.Common.Abstractions;
 using SmartERP.Common.Constants;
 
-namespace SmartERP.Identity.Api.Services;
+namespace SmartERP.Web.Http;
 
 /// <summary>
 /// Resolves the current tenant from the <c>tid</c> JWT claim.
 /// </summary>
 /// <remarks>
-/// Lives in the API layer, over <see cref="IHttpContextAccessor"/>, so nothing below the HTTP boundary
-/// references ASP.NET Core - the query filter and the tenant interceptor depend only on
-/// <see cref="ICurrentTenant"/>. Returns null for an unauthenticated request (login) or a request with
-/// no token (health checks), which the global query filter treats as "no tenant restriction".
+/// Over <see cref="IHttpContextAccessor"/>, so the query filter and tenant interceptor depend only on
+/// <see cref="ICurrentTenant"/>. Returns null for an unauthenticated request (login) or one with no
+/// token (health checks), which the global query filter treats as "no tenant restriction".
 /// </remarks>
 public sealed class HttpCurrentTenant : CurrentTenantBase
 {

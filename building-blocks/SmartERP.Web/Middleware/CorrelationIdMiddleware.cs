@@ -1,23 +1,21 @@
+using Microsoft.AspNetCore.Http;
 using Serilog.Context;
 using SmartERP.Common.Constants;
 
-namespace SmartERP.Identity.Api.Middleware;
+namespace SmartERP.Web.Middleware;
 
 /// <summary>
-/// Adopts the caller's <c>X-Correlation-Id</c> or mints one, pushes it into the Serilog context,
-/// and echoes it on the response.
+/// Adopts the caller's <c>X-Correlation-Id</c> or mints one, threads it through the Serilog context,
+/// and echoes it (plus the trace id) on the response.
 /// </summary>
 /// <remarks>
-/// One user action crosses the gateway, this service, RabbitMQ and however many consumers. Without a
-/// single id threaded through all of them, correlating a failed invoice with the stock exception that
-/// caused it is archaeology. With it, one Serilog query returns the whole story.
+/// One user action crosses the gateway, a service, RabbitMQ and however many consumers. Without a
+/// single id threaded through all of them, correlating a failure with its cause is archaeology.
 /// </remarks>
 public sealed class CorrelationIdMiddleware
 {
-    /// <summary>
-    /// Guards against a client stuffing a megabyte into the header, which would then be written to
-    /// every log line for the request.
-    /// </summary>
+    /// <summary>Guards against a client stuffing a megabyte into the header, which would then be
+    /// written to every log line for the request.</summary>
     private const int MaxCorrelationIdLength = 64;
 
     private readonly RequestDelegate _next;
@@ -27,10 +25,8 @@ public sealed class CorrelationIdMiddleware
     public async Task InvokeAsync(HttpContext context)
     {
         var correlationId = Resolve(context);
-
         context.Items[ErpHeaders.CorrelationId] = correlationId;
 
-        // Echoed before the response body is written; setting a header after that throws.
         context.Response.OnStarting(() =>
         {
             context.Response.Headers[ErpHeaders.CorrelationId] = correlationId;
@@ -38,8 +34,6 @@ public sealed class CorrelationIdMiddleware
             return Task.CompletedTask;
         });
 
-        // Every log line emitted inside this scope carries CorrelationId, including from services
-        // that never heard of HttpContext.
         using (LogContext.PushProperty("CorrelationId", correlationId))
         using (LogContext.PushProperty("TraceId", context.TraceIdentifier))
         {
@@ -56,7 +50,7 @@ public sealed class CorrelationIdMiddleware
             return Guid.NewGuid().ToString("N");
         }
 
-        // The value ends up in log files and, downstream, in message headers. Anything outside this
+        // The value ends up in log files and in downstream message headers; anything outside this
         // set is either a mistake or an attempt at log injection.
         foreach (var c in incoming)
         {
