@@ -1,0 +1,219 @@
+# =============================================================================
+# SmartERP - SELF-CONTAINED production/demo stack.
+#
+# Unlike docker-compose.yml (which targets the developer's host SQL Server), this
+# file brings its OWN SQL Server and RabbitMQ, so the whole app runs on any single
+# Docker host with one command and no host setup:
+#
+#   cp .env.prod.example .env.prod      # fill in the secrets + public URLs
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod pull    # on a server (GHCR)
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d
+#
+# Locally you can BUILD instead of pull:
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+#
+# Images are pulled from GHCR (published by .github/workflows/publish-images.yml).
+# The `build:` blocks are a fallback so the same file also builds from source.
+#
+# DEMO POSTURE: ASPNETCORE_ENVIRONMENT=Development on purpose - it makes Identity
+# apply EF migrations on startup and seed the demo accounts, which is exactly what a
+# showcase wants. Do NOT use this posture for real data.
+# =============================================================================
+name: smarterp-prod
+
+x-images:
+  identity: &identity-image ghcr.io/souvikparua/erp-software/identity:latest
+  hr: &hr-image ghcr.io/souvikparua/erp-software/hr:latest
+  gateway: &gateway-image ghcr.io/souvikparua/erp-software/gateway:latest
+  web: &web-image ghcr.io/souvikparua/erp-software/web:latest
+
+services:
+
+  # ---------------------------------------------------------------------------
+  # SQL Server (Developer edition - free for dev/test/demo use).
+  # ---------------------------------------------------------------------------
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: smarterp-prod-mssql
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SA_PASSWORD:?set SA_PASSWORD in .env.prod}
+      MSSQL_PID: Developer
+      # Optional cap (MB). Leave empty on a dedicated host; set it on a small/shared box.
+      MSSQL_MEMORY_LIMIT_MB: ${MSSQL_MEMORY_LIMIT_MB:-}
+    volumes:
+      - mssql-data:/var/opt/mssql
+    restart: unless-stopped
+    networks: [smarterp]
+
+  # ---------------------------------------------------------------------------
+  # One-shot: wait for SQL to accept connections, create the Erp database and the
+  # app login (db_owner on Erp only). Mirrors build/host/enable-sql-for-docker.ps1,
+  # so the services connect as smarterp_app rather than sa.
+  # ---------------------------------------------------------------------------
+  db-init:
+    image: mcr.microsoft.com/mssql-tools
+    container_name: smarterp-prod-db-init
+    depends_on: [mssql]
+    environment:
+      SA_PASSWORD: ${SA_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env.prod}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        echo "waiting for SQL Server..."
+        for i in $$(seq 1 60); do
+          if /opt/mssql-tools/bin/sqlcmd -S mssql -U sa -P "$$SA_PASSWORD" -C -b -Q "SELECT 1" >/dev/null 2>&1; then
+            echo "SQL Server is up"; break
+          fi
+          sleep 2
+        done
+        /opt/mssql-tools/bin/sqlcmd -S mssql -U sa -P "$$SA_PASSWORD" -C -b -Q "IF DB_ID('Erp') IS NULL CREATE DATABASE Erp;"
+        /opt/mssql-tools/bin/sqlcmd -S mssql -U sa -P "$$SA_PASSWORD" -C -b -Q "IF SUSER_ID('smarterp_app') IS NULL CREATE LOGIN smarterp_app WITH PASSWORD='$$APP_DB_PASSWORD', CHECK_POLICY=OFF;"
+        /opt/mssql-tools/bin/sqlcmd -S mssql -U sa -P "$$SA_PASSWORD" -C -b -d Erp -Q "IF USER_ID('smarterp_app') IS NULL CREATE USER smarterp_app FOR LOGIN smarterp_app; ALTER ROLE db_owner ADD MEMBER smarterp_app;"
+        echo "db-init complete"
+    restart: "no"
+    networks: [smarterp]
+
+  # ---------------------------------------------------------------------------
+  # RabbitMQ
+  # ---------------------------------------------------------------------------
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: smarterp-prod-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-smarterp}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env.prod}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+    networks: [smarterp]
+
+  # ---------------------------------------------------------------------------
+  # Identity service
+  # ---------------------------------------------------------------------------
+  identity:
+    image: *identity-image
+    build:
+      context: .
+      dockerfile: services/identity/SmartERP.Identity.Api/Dockerfile
+    container_name: smarterp-prod-identity
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: 8080
+      ConnectionStrings__IdentityDb: "Server=mssql,1433;Database=Erp;User Id=smarterp_app;Password=${APP_DB_PASSWORD};TrustServerCertificate=true;Encrypt=true;Connect Timeout=60"
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?set JWT_SIGNING_KEY in .env.prod}
+      Jwt__Issuer: SmartERP.Identity
+      Jwt__Audience: SmartERP.Client
+      Jwt__AccessTokenMinutes: 15
+      Jwt__RefreshTokenDays: 7
+      EventBus__Transport: RabbitMq
+      EventBus__Host: rabbitmq
+      EventBus__Port: 5672
+      EventBus__Username: ${RABBITMQ_USER:-smarterp}
+      EventBus__Password: ${RABBITMQ_PASSWORD}
+      EventBus__Enabled: "true"
+      Seed__SeedDemoUsers: "true"
+      Seed__DemoPassword: ${SEED_DEMO_PASSWORD:?set SEED_DEMO_PASSWORD in .env.prod}
+      Cors__AllowedOrigins__0: ${PUBLIC_WEB_ORIGIN:?set PUBLIC_WEB_ORIGIN in .env.prod}
+    restart: unless-stopped
+    networks: [smarterp]
+
+  # ---------------------------------------------------------------------------
+  # HR service - depends on identity so the Erp database and its first schema
+  # exist before HR migrates its own schema in.
+  # ---------------------------------------------------------------------------
+  hr:
+    image: *hr-image
+    build:
+      context: .
+      dockerfile: services/hr/SmartERP.HR.Api/Dockerfile
+    container_name: smarterp-prod-hr
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      identity:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: 8080
+      ConnectionStrings__HrDb: "Server=mssql,1433;Database=Erp;User Id=smarterp_app;Password=${APP_DB_PASSWORD};TrustServerCertificate=true;Encrypt=true;Connect Timeout=60"
+      Jwt__SigningKey: ${JWT_SIGNING_KEY}
+      Jwt__Issuer: SmartERP.Identity
+      Jwt__Audience: SmartERP.Client
+      EventBus__Transport: RabbitMq
+      EventBus__Host: rabbitmq
+      EventBus__Port: 5672
+      EventBus__Username: ${RABBITMQ_USER:-smarterp}
+      EventBus__Password: ${RABBITMQ_PASSWORD}
+      EventBus__Enabled: "true"
+      Cors__AllowedOrigins__0: ${PUBLIC_WEB_ORIGIN}
+    restart: unless-stopped
+    networks: [smarterp]
+
+  # ---------------------------------------------------------------------------
+  # API gateway (YARP) - the only backend origin the browser talks to.
+  # ---------------------------------------------------------------------------
+  gateway:
+    image: *gateway-image
+    build:
+      context: .
+      dockerfile: gateway/SmartERP.Gateway/Dockerfile
+    container_name: smarterp-prod-gateway
+    depends_on:
+      identity:
+        condition: service_healthy
+      hr:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: 8080
+      Jwt__SigningKey: ${JWT_SIGNING_KEY}
+      Jwt__Issuer: SmartERP.Identity
+      Jwt__Audience: SmartERP.Client
+      Cors__AllowedOrigins__0: ${PUBLIC_WEB_ORIGIN}
+    ports:
+      - "${GATEWAY_PORT:-5000}:8080"
+    restart: unless-stopped
+    networks: [smarterp]
+
+  # ---------------------------------------------------------------------------
+  # Angular SPA (nginx). API_BASE_URL is read by the BROWSER, so it must be the
+  # gateway's PUBLIC url, not the in-network name.
+  # ---------------------------------------------------------------------------
+  web:
+    image: *web-image
+    build:
+      context: .
+      dockerfile: client/smarterp-web/Dockerfile
+    container_name: smarterp-prod-web
+    depends_on:
+      gateway:
+        condition: service_healthy
+    environment:
+      API_BASE_URL: ${PUBLIC_API_BASE_URL:?set PUBLIC_API_BASE_URL in .env.prod}
+      ENVIRONMENT_NAME: Production
+    ports:
+      - "${WEB_PORT:-80}:8080"
+    restart: unless-stopped
+    networks: [smarterp]
+
+volumes:
+  mssql-data:
+  rabbitmq-data:
+
+networks:
+  smarterp:
+    driver: bridge
