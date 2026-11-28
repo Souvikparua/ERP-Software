@@ -1,0 +1,80 @@
+# =============================================================================
+# Deploy the Angular SPA to GitHub Pages as a live, clickable DEMO.
+#
+# There is no backend on Pages, so the build ships demo mode (config.js sets
+# `demo: true`): demoInterceptor answers every /api call from canned data, so login
+# and every built screen work with no server. A "DEMO" badge marks it in the UI.
+#
+# Live at: https://souvikparua.github.io/ERP-Software/
+# =============================================================================
+name: Deploy frontend to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'client/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One Pages deploy at a time; let a newer run supersede an in-progress one.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client/smarterp-web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: client/smarterp-web/package-lock.json
+
+      - run: npm ci --no-audit --no-fund
+
+      # base-href must be the project-pages sub-path, or every asset 404s.
+      - run: npm run build:prod -- --base-href=/ERP-Software/
+
+      # Demo runtime config: no API base, demo mode on.
+      - name: Write demo config.js
+        run: |
+          mkdir -p dist/smarterp-web/browser/assets
+          printf 'window.__SMARTERP_CONFIG__ = { apiBaseUrl: "", environment: "Demo", demo: true };\n' \
+            > dist/smarterp-web/browser/assets/config.js
+
+      # SPA deep links: Pages serves 404.html for unknown paths; make it the app.
+      # .nojekyll stops Pages from hiding files/folders that start with "_".
+      - name: SPA fallback + nojekyll
+        run: |
+          cp dist/smarterp-web/browser/index.html dist/smarterp-web/browser/404.html
+          touch dist/smarterp-web/browser/.nojekyll
+
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: client/smarterp-web/dist/smarterp-web/browser
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

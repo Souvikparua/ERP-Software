@@ -136,6 +136,11 @@
       </div>
 
       <div class="navbar__actions">
+        @if (isDemo) {
+          <span class="demo-badge" matTooltip="Frontend demo - data is sample data, nothing is saved" matTooltipPosition="below">
+            <span class="demo-badge__dot" aria-hidden="true"></span> DEMO
+          </span>
+        }
         <button
           mat-icon-button
           (click)="toggleTheme()"

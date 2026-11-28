@@ -15,6 +15,13 @@
 interface SmartErpRuntimeConfig {
   apiBaseUrl: string;
   environment: string;
+  /**
+   * Demo mode. When true, demoInterceptor answers every /api call from canned data so the
+   * whole UI is clickable with NO backend - this is what the GitHub Pages build ships, so the
+   * frontend can be shown live. It is never set by the Docker build, which talks to real
+   * services. See .github/workflows/pages.yml and core/interceptors/demo.interceptor.ts.
+   */
+  demo?: boolean;
 }
 
 declare global {
@@ -34,6 +41,9 @@ export const appConfig = {
   apiBaseUrl: runtime?.apiBaseUrl ?? '',
 
   environment: runtime?.environment ?? 'Development',
+
+  /** True only in the no-backend GitHub Pages build. */
+  demo: runtime?.demo ?? false,
 
   get isProduction(): boolean {
     return this.environment === 'Production';

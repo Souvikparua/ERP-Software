@@ -10,6 +10,7 @@ import { provideAnimationsAsync } from '@angular/platform-browser/animations/asy
 import { provideRouter, withComponentInputBinding, withInMemoryScrolling } from '@angular/router';
 import { appConfig as runtimeConfig } from './core/config/app-config';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
+import { demoInterceptor } from './core/interceptors/demo.interceptor';
 import { errorInterceptor } from './core/interceptors/error.interceptor';
 import { routes } from './app.routes';
 
@@ -30,11 +31,13 @@ export const appConfig: ApplicationConfig = {
 
     provideHttpClient(
       withFetch(),
-      // Order matters. authInterceptor runs first on the way OUT (attaching the bearer token)
-      // and therefore last on the way BACK - it sees the 401 and starts a refresh before
-      // errorInterceptor would have a chance to toast it. errorInterceptor stays silent on
-      // 401 for the same reason.
-      withInterceptors([authInterceptor, errorInterceptor]),
+      // Order matters. demoInterceptor runs first: in the no-backend Pages build it answers
+      // /api calls from canned data and short-circuits the rest of the chain; in every real
+      // build appConfig.demo is false and it passes straight through. authInterceptor then runs
+      // first on the way OUT (attaching the bearer token) and therefore last on the way BACK -
+      // it sees a 401 and starts a refresh before errorInterceptor would toast it. errorInterceptor
+      // stays silent on 401 for the same reason.
+      withInterceptors([demoInterceptor, authInterceptor, errorInterceptor]),
     ),
 
     // -----------------------------------------------------------------------------------

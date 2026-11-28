@@ -7,6 +7,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs/operators';
+import { appConfig } from '../../core/config/app-config';
 import { AuthService } from '../../core/services/auth.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { NAV, NavEntry } from '../nav.model';
@@ -35,6 +36,9 @@ export class ShellComponent {
 
   readonly user = this.auth.user;
   readonly resolvedTheme = this.theme.resolved;
+
+  /** True only in the no-backend GitHub Pages build; drives the visible "Demo" badge. */
+  readonly isDemo = appConfig.demo;
 
   /** Collapsed renders the 72px dark navy rail; groups show as icons only. */
   readonly isCollapsed = signal(readCollapsedPreference());

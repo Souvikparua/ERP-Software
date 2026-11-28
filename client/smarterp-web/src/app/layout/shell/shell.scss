@@ -330,6 +330,31 @@
   gap: var(--erp-space-1);
 }
 
+// Shown only in the no-backend demo build, so nobody mistakes sample data for real figures.
+.demo-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: var(--erp-space-2);
+  padding: 3px 10px;
+  border-radius: var(--erp-radius-pill);
+  background: var(--erp-warning-50, rgb(234 179 8 / 0.14));
+  color: var(--erp-warning-text, #92670b);
+  border: 1px solid var(--erp-warning-200, rgb(234 179 8 / 0.35));
+  font-size: var(--erp-text-xs);
+  font-weight: var(--erp-weight-bold);
+  letter-spacing: 0.06em;
+  cursor: default;
+  user-select: none;
+}
+
+.demo-badge__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
 .navbar__user {
   font-size: var(--erp-text-sm);
   font-weight: var(--erp-weight-medium);
