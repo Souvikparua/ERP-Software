@@ -289,6 +289,16 @@ a {
   border: 0;
 }
 
+// Angular CDK appends a single .cdk-overlay-container to <body> for every overlay -
+// tooltips, menus, dialogs, snackbars - and ships it at z-index: 1000. Our chrome sits
+// higher (navbar 1030, sidebar 1040, mobile drawer 1051), so a collapsed-rail tooltip
+// renders UNDER the sidebar: the name is there, just hidden, leaving the "...inance"
+// overhang. Lift the whole overlay layer above all chrome. Component styles are
+// view-encapsulated and cannot reach this body-level element, so it lives here.
+.cdk-overlay-container {
+  z-index: var(--erp-z-overlay);
+}
+
 // Material's default focus ring is easy to lose on a dense screen. Ours is not.
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--erp-primary-500);

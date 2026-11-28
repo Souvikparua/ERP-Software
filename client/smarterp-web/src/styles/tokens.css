@@ -317,6 +317,13 @@
   --erp-z-backdrop: 1050;
   --erp-z-dialog:   1060;
   --erp-z-toast:    1080;
+
+  /* Angular CDK renders EVERY overlay - tooltips, menus, dialogs, snackbars - into
+     one .cdk-overlay-container appended to <body>, whose default z-index is 1000.
+     That is below the sidebar (1040) and navbar (1030), so a collapsed-rail tooltip
+     draws BEHIND the sidebar and only its overhang shows. This lifts the whole
+     overlay layer above all app chrome. See styles.scss. */
+  --erp-z-overlay:  1090;
 }
 
 /* ===========================================================================
